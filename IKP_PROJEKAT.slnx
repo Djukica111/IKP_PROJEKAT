@@ -1,0 +1,10 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="CommonDataStructures/CommonDataStructures.vcxproj" />
+  <Project Path="CommonNetwork/CommonNetwork.vcxproj" />
+  <Project Path="ExchangeServer/ExchangeServer.vcxproj" />
+  <Project Path="TraderClient/TraderClient.vcxproj" />
+</Solution>
