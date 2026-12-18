@@ -55,7 +55,31 @@ EngineResult MarketEngine::submitOffer(Offer offer, DynamicArray<Transaction>* n
     return matchOrders(market, newTransactions) ? ENGINE_OK : ENGINE_MEMORY_ERROR;
 }
 
-bool MarketEngine::matchOrders(HourMarket&, DynamicArray<Transaction>*) {
+bool MarketEngine::matchOrders(HourMarket& market, DynamicArray<Transaction>* newTransactions) {
+    while (!market.buyOrders.empty() && !market.sellOrders.empty()) {
+        Offer* bestBuy = market.buyOrders.top();
+        Offer* bestSell = market.sellOrders.top();
+        if (bestBuy->priceCents < bestSell->priceCents) break;
+
+        Transaction transaction = {};
+        transaction.buyOfferId = bestBuy->offerId;
+        transaction.sellOfferId = bestSell->offerId;
+        transaction.buyerTraderId = bestBuy->traderId;
+        transaction.sellerTraderId = bestSell->traderId;
+        transaction.quantity = bestBuy->remainingQuantity < bestSell->remainingQuantity
+            ? bestBuy->remainingQuantity : bestSell->remainingQuantity;
+        transaction.priceCents = bestBuy->sequenceNumber < bestSell->sequenceNumber
+            ? bestBuy->priceCents : bestSell->priceCents;
+        transaction.hour = bestBuy->hour;
+
+        if (!market.transactionLog.append(transaction)) return false;
+        if (newTransactions && !newTransactions->append(transaction)) return false;
+
+        bestBuy->remainingQuantity -= transaction.quantity;
+        bestSell->remainingQuantity -= transaction.quantity;
+        if (bestBuy->remainingQuantity == 0) market.buyOrders.removeTop();
+        if (bestSell->remainingQuantity == 0) market.sellOrders.removeTop();
+    }
     return true;
 }
 

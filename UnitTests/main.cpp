@@ -187,6 +187,50 @@ static void TestHourlyMarketIsolationAndValidation() {
     CHECK(engine.submitOffer(invalidQuantity, 0) == ENGINE_INVALID_OFFER);
 }
 
+static void TestMakerPriceAndPartialFill() {
+    MarketEngine engine;
+    DynamicArray<Transaction> trades;
+    MarketSnapshot snapshot = {};
+    Offer sell = MakeMarketOffer(200, 20, OFFER_SELL, 4800, 15, 8);
+    Offer buy = MakeMarketOffer(201, 21, OFFER_BUY, 5200, 10, 8);
+
+    CHECK(engine.submitOffer(sell, 0) == ENGINE_OK);
+    CHECK(engine.submitOffer(buy, &trades) == ENGINE_OK);
+    CHECK(trades.size() == 1);
+    CHECK(trades[0].sellOfferId == 200);
+    CHECK(trades[0].buyOfferId == 201);
+    CHECK(trades[0].quantity == 10);
+    CHECK(trades[0].priceCents == 4800);
+    CHECK(engine.getSnapshot(8, &snapshot) == ENGINE_OK);
+    CHECK(snapshot.transactionCount == 1);
+    CHECK(snapshot.buyOfferCount == 0);
+    CHECK(snapshot.sellOfferCount == 1);
+    CHECK(snapshot.hasBestSell && snapshot.bestSell.offerId == 200);
+    CHECK(snapshot.bestSell.remainingQuantity == 5);
+
+    Transaction persisted = {};
+    CHECK(engine.getTransaction(8, 0, &persisted));
+    CHECK(persisted.priceCents == 4800 && persisted.quantity == 10);
+}
+
+static void TestMultipleMatchesInSellPriorityOrder() {
+    MarketEngine engine;
+    DynamicArray<Transaction> trades;
+    MarketSnapshot snapshot = {};
+    const unsigned int hour = 12;
+    CHECK(engine.submitOffer(MakeMarketOffer(300, 30, OFFER_SELL, 4900, 10, hour), 0) == ENGINE_OK);
+    CHECK(engine.submitOffer(MakeMarketOffer(301, 31, OFFER_SELL, 5000, 10, hour), 0) == ENGINE_OK);
+    CHECK(engine.submitOffer(MakeMarketOffer(302, 32, OFFER_SELL, 5100, 10, hour), 0) == ENGINE_OK);
+    CHECK(engine.submitOffer(MakeMarketOffer(303, 33, OFFER_BUY, 5500, 30, hour), &trades) == ENGINE_OK);
+    CHECK(trades.size() == 3);
+    CHECK(trades[0].sellOfferId == 300 && trades[0].priceCents == 4900);
+    CHECK(trades[1].sellOfferId == 301 && trades[1].priceCents == 5000);
+    CHECK(trades[2].sellOfferId == 302 && trades[2].priceCents == 5100);
+    CHECK(engine.getSnapshot(hour, &snapshot) == ENGINE_OK);
+    CHECK(snapshot.transactionCount == 3);
+    CHECK(snapshot.buyOfferCount == 0 && snapshot.sellOfferCount == 0);
+}
+
 int main() {
     TestPriorityRules();
     TestDynamicArray();
@@ -194,6 +238,8 @@ int main() {
     TestOfferHeapsAndIndex();
     TestLargeHeapOrdering();
     TestHourlyMarketIsolationAndValidation();
+    TestMakerPriceAndPartialFill();
+    TestMultipleMatchesInSellPriorityOrder();
 
     printf("Tests passed: %d, failed: %d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;
