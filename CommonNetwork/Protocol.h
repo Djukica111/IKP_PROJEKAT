@@ -61,20 +61,19 @@ enum OfferStatus : uint8_t {
     OFFER_STATUS_CANCELLED = 1
 };
 
-/* Kodovi gresaka u ERROR_MSG poruci. */
+/*
+ * Kodovi gresaka u ERROR_MSG poruci (dogovor tima).
+ * ref_id u ERROR_MSG: za CANCEL offer_id, za SUBMIT client_ts_us (ponuda jos nema ID), inace 0.
+ * Neispravno zaglavlje poruke (nepoznat tip / pogresna duzina) ne salje gresku - veza se prekida.
+ */
 enum ErrorCode : uint16_t {
-    ERR_NONE              = 0,
-    ERR_NOT_LOGGED_IN     = 1, /* zahtev pre LOGIN poruke */
-    ERR_INVALID_HOUR      = 2, /* sat van opsega 0..23 */
-    ERR_HOUR_CLOSED       = 3, /* trgovanje za sat je zatvoreno */
-    ERR_INVALID_PRICE     = 4, /* cena 0 */
-    ERR_INVALID_QTY       = 5, /* kolicina 0 */
-    ERR_INVALID_SIDE      = 6, /* side nije 0 ni 1 */
-    ERR_OFFER_NOT_FOUND   = 7, /* povlacenje nepostojece/ispunjene ponude */
-    ERR_NOT_OFFER_OWNER   = 8, /* povlacenje tudje ponude */
-    ERR_DUPLICATE_LOGIN   = 9, /* trader_id je vec prijavljen */
-    ERR_MALFORMED_MESSAGE = 10,/* neispravna duzina/tip poruke */
-    ERR_SERVER_BUSY       = 11 /* ulazni bafer pun */
+    ERR_NONE                = 0,
+    ERR_MARKET_CLOSED       = 1, /* trgovanje za sat je zatvoreno */
+    ERR_UNAUTHORIZED_CANCEL = 2, /* povlacenje tudje ponude */
+    ERR_OFFER_NOT_FOUND     = 3, /* ponuda ne postoji ili je vec ispunjena */
+    ERR_INVALID_REQUEST     = 4, /* sat van 0..23, side nije 0/1, cena ili kolicina 0 / prevelika */
+    ERR_NOT_LOGGED_IN       = 5, /* SUBMIT/CANCEL pre LOGIN poruke */
+    ERR_ALREADY_LOGGED_IN   = 6  /* trader_id je vec prijavljen (ili sesija salje drugi LOGIN) */
 };
 
 /* ---------------- Memorijske strukture poruka ---------------- */

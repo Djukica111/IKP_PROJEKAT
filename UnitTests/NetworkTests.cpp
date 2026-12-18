@@ -124,11 +124,11 @@ static void testMessageRoundTrips() {
     TEST_CHECK(ex2.offer_id == 42 && ex2.hour == 5 && ex2.unfulfilled_qty_kwh == 1234);
     TEST_CHECK(!deserializeOfferExpired(b, BODY_SIZE_OFFER_EXPIRED - 1, &ex2));
 
-    ErrorMsg er = { ERR_HOUR_CLOSED, 77ull }, er2 = {};
+    ErrorMsg er = { ERR_MARKET_CLOSED, 77ull }, er2 = {};
     TEST_CHECK(serializeError(&er, b) == BODY_SIZE_ERROR);
-    TEST_CHECK(b[0] == 0 && b[1] == ERR_HOUR_CLOSED);
+    TEST_CHECK(b[0] == 0 && b[1] == ERR_MARKET_CLOSED);
     TEST_CHECK(deserializeError(b, BODY_SIZE_ERROR, &er2));
-    TEST_CHECK(er2.error_code == ERR_HOUR_CLOSED && er2.ref_id == 77);
+    TEST_CHECK(er2.error_code == ERR_MARKET_CLOSED && er2.ref_id == 77);
     TEST_CHECK(!deserializeError(b, BODY_SIZE_ERROR + 1, &er2));
 }
 

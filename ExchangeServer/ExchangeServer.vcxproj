@@ -150,6 +150,11 @@
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Market.h" />
+    <ClInclude Include="Notify.h" />
+    <ClInclude Include="ServerGlobals.h" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">
       <Project>{8d335977-fee8-4032-b81b-596a098fe09b}</Project>
     </ProjectReference>

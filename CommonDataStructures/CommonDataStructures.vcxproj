@@ -144,6 +144,7 @@
     <ClInclude Include="OfferHashTable.h" />
     <ClInclude Include="OfferHeap.h" />
     <ClInclude Include="RingBuffer.h" />
+    <ClInclude Include="Types.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="RingBuffer.cpp" />
