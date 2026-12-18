@@ -139,6 +139,10 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Domain.h" />
+    <ClInclude Include="DynamicArray.h" />
+    <ClInclude Include="OfferHashTable.h" />
+    <ClInclude Include="OfferHeap.h" />
     <ClInclude Include="RingBuffer.h" />
   </ItemGroup>
   <ItemGroup>
