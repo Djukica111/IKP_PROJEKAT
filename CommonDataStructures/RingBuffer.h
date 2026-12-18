@@ -32,6 +32,7 @@ struct RingBuffer {
  * Inicijalizuje bafer.
  * Parametri: rb - bafer; capacity - broj mesta (> 0);
  *            shutdownEvent - manual-reset dogadjaj; kad se postavi, Push i Pop vracaju false.
+ *            Moze biti NULL (npr. u testovima) - tada Push/Pop cekaju bez mogucnosti prekida.
  * Povratna vrednost: true ako su memorija, brava i semafori uspesno kreirani.
  */
 bool RingBuffer_Init(RingBuffer* rb, int capacity, HANDLE shutdownEvent);
