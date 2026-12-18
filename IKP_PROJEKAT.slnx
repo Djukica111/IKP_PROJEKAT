@@ -7,4 +7,5 @@
   <Project Path="CommonNetwork/CommonNetwork.vcxproj" />
   <Project Path="ExchangeServer/ExchangeServer.vcxproj" />
   <Project Path="TraderClient/TraderClient.vcxproj" />
+  <Project Path="UnitTests/UnitTests.vcxproj" />
 </Solution>
