@@ -1,20 +1,183 @@
 /*
  * UnitTests - zajednicki ulaz za jedinicne testove.
- * Svaki modul ima svoju funkciju run...Tests() u posebnom fajlu;
- * ovde se samo pozivaju i ispisuje zbirni rezultat.
+ *  - Testovi struktura podataka (Domain, DynamicArray, OfferHashTable, OfferHeap) su ispod.
+ *  - Testovi mrezne biblioteke su u NetworkTests.cpp (runNetworkTests).
+ * Na kraju se ispisuje zbirni rezultat obe grupe.
  */
 #include <stdio.h>
+#include "Domain.h"
+#include "DynamicArray.h"
+#include "OfferHashTable.h"
+#include "OfferHeap.h"
 #include "TestFramework.h"
 #include "NetworkTests.h"
 
+/* Brojaci za TestFramework.h (mrezni testovi). */
 int g_testChecks = 0;
 int g_testFailures = 0;
 
-int main() {
-    runNetworkTests();
-    /* Ovde se dodaju testovi struktura podataka (npr. runRingBufferTests();). */
+/* Brojaci za testove struktura podataka. */
+static int gPassed = 0;
+static int gFailed = 0;
 
-    printf("\nUkupno provera: %d, neuspesnih: %d\n", g_testChecks, g_testFailures);
-    printf(g_testFailures == 0 ? "SVI TESTOVI PROSLI\n" : "IMA NEUSPESNIH TESTOVA\n");
-    return g_testFailures == 0 ? 0 : 1;
+#define CHECK(condition) do { \
+    if (condition) ++gPassed; \
+    else { ++gFailed; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); } \
+} while (0)
+
+static Offer MakeOffer(uint64_t offerId, uint64_t traderId, OfferSide side,
+    uint64_t priceCents, uint64_t quantity, uint64_t sequenceNumber) {
+    Offer offer = {};
+    offer.offerId = offerId;
+    offer.traderId = traderId;
+    offer.side = side;
+    offer.priceCents = priceCents;
+    offer.remainingQuantity = quantity;
+    offer.sequenceNumber = sequenceNumber;
+    offer.hour = 3;
+    return offer;
+}
+
+static void TestPriorityRules() {
+    Offer buyFirst = MakeOffer(1, 10, OFFER_BUY, 5000, 2, 1);
+    Offer buySecond = MakeOffer(2, 11, OFFER_BUY, 5000, 2, 2);
+    Offer betterBuy = MakeOffer(3, 12, OFFER_BUY, 5100, 2, 3);
+    Offer sellFirst = MakeOffer(4, 13, OFFER_SELL, 4900, 2, 1);
+    Offer sellSecond = MakeOffer(5, 14, OFFER_SELL, 4900, 2, 2);
+    Offer betterSell = MakeOffer(6, 15, OFFER_SELL, 4800, 2, 3);
+
+    CHECK(HasHigherPriority(buyFirst, buySecond));
+    CHECK(HasHigherPriority(betterBuy, buyFirst));
+    CHECK(HasHigherPriority(sellFirst, sellSecond));
+    CHECK(HasHigherPriority(betterSell, sellFirst));
+}
+
+static void TestDynamicArray() {
+    DynamicArray<Transaction> log;
+    for (uint64_t i = 0; i < 40; ++i) {
+        Transaction transaction = {};
+        transaction.quantity = i + 1;
+        CHECK(log.append(transaction));
+    }
+    CHECK(log.size() == 40);
+    CHECK(log.capacity() >= 40);
+    for (size_t i = 0; i < log.size(); ++i) CHECK(log[i].quantity == i + 1);
+    log.clear();
+    CHECK(log.empty());
+    CHECK(log.capacity() >= 40);
+}
+
+static void TestOfferHashTable() {
+    OfferHashTable table(2);
+    Offer first = MakeOffer(1, 100, OFFER_BUY, 4000, 5, 1);
+    Offer third = MakeOffer(3, 300, OFFER_SELL, 4500, 5, 3);
+    Offer fifth = MakeOffer(5, 500, OFFER_BUY, 4100, 5, 5);
+    CHECK(table.insert(first, 0));
+    CHECK(table.insert(third, 4));
+    CHECK(table.insert(fifth, 8));
+    CHECK(!table.insert(first, 9));
+    CHECK(table.size() == 3);
+    CHECK(table.find(3) && table.find(3)->heapIndex == 4);
+    CHECK(table.find(3)->ownerTraderId == 300);
+    CHECK(table.updateIndex(3, 1));
+    CHECK(table.find(3)->heapIndex == 1);
+    CHECK(table.remove(3));
+    CHECK(table.find(3) == 0);
+    CHECK(table.remove(1));
+    CHECK(table.remove(5));
+    CHECK(table.size() == 0);
+}
+
+static void TestOfferHeapsAndIndex() {
+    OfferHashTable buyIndex;
+    OfferHeap buyHeap;
+    buyHeap.initialize(OFFER_BUY, &buyIndex);
+    Offer offers[] = {
+        MakeOffer(10, 1, OFFER_BUY, 5000, 1, 5),
+        MakeOffer(11, 2, OFFER_BUY, 5100, 1, 9),
+        MakeOffer(12, 3, OFFER_BUY, 5100, 1, 2),
+        MakeOffer(13, 4, OFFER_BUY, 4900, 1, 1)
+    };
+    for (size_t i = 0; i < 4; ++i) {
+        CHECK(buyIndex.insert(offers[i], i));
+        CHECK(buyHeap.insert(offers[i]));
+    }
+    CHECK(buyHeap.top()->offerId == 12);
+    Offer removed = {};
+    CHECK(buyHeap.removeTop(&removed));
+    CHECK(removed.offerId == 12);
+    CHECK(buyIndex.find(12) == 0);
+    CHECK(buyHeap.top()->offerId == 11);
+    OfferIndexEntry* entry = buyIndex.find(10);
+    CHECK(entry && buyHeap.at(entry->heapIndex)->offerId == 10);
+    CHECK(buyHeap.removeAt(entry->heapIndex, &removed));
+    CHECK(removed.offerId == 10);
+    CHECK(buyIndex.find(10) == 0);
+
+    OfferHashTable sellIndex;
+    OfferHeap sellHeap;
+    sellHeap.initialize(OFFER_SELL, &sellIndex);
+    Offer sellA = MakeOffer(20, 1, OFFER_SELL, 5100, 1, 4);
+    Offer sellB = MakeOffer(21, 2, OFFER_SELL, 4900, 1, 7);
+    Offer sellC = MakeOffer(22, 3, OFFER_SELL, 4900, 1, 3);
+    Offer sells[] = { sellA, sellB, sellC };
+    for (size_t i = 0; i < 3; ++i) {
+        CHECK(sellIndex.insert(sells[i], i));
+        CHECK(sellHeap.insert(sells[i]));
+    }
+    CHECK(sellHeap.top()->offerId == 22);
+}
+
+static void TestLargeHeapOrdering() {
+    const size_t count = 1000;
+    Offer offers[count] = {};
+    bool active[count] = {};
+    OfferHashTable index(1031);
+    OfferHeap heap;
+    heap.initialize(OFFER_BUY, &index);
+
+    for (size_t i = 0; i < count; ++i) {
+        offers[i] = MakeOffer(1000 + i, 2000 + i, OFFER_BUY,
+            5000 + ((i * 37) % 17), 1, i + 1);
+        active[i] = true;
+        CHECK(index.insert(offers[i], i));
+        CHECK(heap.insert(offers[i]));
+    }
+
+    for (size_t removedCount = 0; removedCount < count; ++removedCount) {
+        size_t expected = count;
+        for (size_t i = 0; i < count; ++i) {
+            if (active[i] && (expected == count || HasHigherPriority(offers[i], offers[expected]))) {
+                expected = i;
+            }
+        }
+        CHECK(expected != count);
+        CHECK(heap.top() && heap.top()->offerId == offers[expected].offerId);
+        Offer removed = {};
+        CHECK(heap.removeTop(&removed));
+        CHECK(removed.offerId == offers[expected].offerId);
+        CHECK(index.find(removed.offerId) == 0);
+        active[expected] = false;
+    }
+    CHECK(heap.empty());
+    CHECK(index.size() == 0);
+}
+
+int main() {
+    /* Strukture podataka */
+    TestPriorityRules();
+    TestDynamicArray();
+    TestOfferHashTable();
+    TestOfferHeapsAndIndex();
+    TestLargeHeapOrdering();
+    printf("Strukture podataka - passed: %d, failed: %d\n", gPassed, gFailed);
+
+    /* Mrezna biblioteka */
+    runNetworkTests();
+    printf("Mrezna biblioteka - passed: %d, failed: %d\n",
+           g_testChecks - g_testFailures, g_testFailures);
+
+    int failed = gFailed + g_testFailures;
+    printf("\nTests passed: %d, failed: %d\n", gPassed + g_testChecks - g_testFailures, failed);
+    return failed == 0 ? 0 : 1;
 }
