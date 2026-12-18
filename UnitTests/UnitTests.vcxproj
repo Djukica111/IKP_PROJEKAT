@@ -144,6 +144,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\ExchangeServer\MarketEngine.cpp" />
+    <ClCompile Include="..\ExchangeServer\MarketRuntime.cpp" />
+    <ClCompile Include="..\ExchangeServer\MarketWorker.cpp" />
+    <ClCompile Include="..\ExchangeServer\MarketCloser.cpp" />
+    <ClCompile Include="ServerGlobalsTest.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="NetworkTests.cpp" />
     <ClCompile Include="RingBufferTests.cpp" />
