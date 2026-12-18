@@ -48,8 +48,9 @@ enum MsgType : uint8_t {
 /* Najvece telo poruke - koristi se za velicinu prijemnih bafera. */
 #define PROTOCOL_MAX_BODY_SIZE  BODY_SIZE_TRADE_EXEC
 
-/* Strana ponude. */
-enum OfferSide : uint8_t {
+/* Strana ponude na mrezi (vrednosti se poklapaju sa OFFER_BUY/OFFER_SELL iz Domain.h;
+ * drugacije ime da se ne sudari sa enum OfferSide iz CommonDataStructures). */
+enum WireSide : uint8_t {
     SIDE_BUY  = 0,
     SIDE_SELL = 1
 };
@@ -92,7 +93,7 @@ struct LoginMsg {
 
 /* SUBMIT_OFFER (0x02): nova ponuda. */
 struct SubmitOfferMsg {
-    uint8_t  side;         /* OfferSide */
+    uint8_t  side;         /* WireSide */
     uint8_t  hour;         /* 0..23 */
     uint64_t price_cents;
     uint64_t qty_kwh;

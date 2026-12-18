@@ -3,6 +3,11 @@
 #include "Network.h"
 #include "Serialization.h"
 #include "MessageIO.h"
+#include "Domain.h"
+
+/* Protocol.h i Domain.h moraju moci zajedno, a strane ponude se moraju poklapati
+ * (server prepisuje side sa mreze direktno u Offer::side). */
+static_assert(SIDE_BUY == OFFER_BUY && SIDE_SELL == OFFER_SELL, "WireSide != OfferSide");
 
 /* Port za loopback test (mora biti slobodan na test masini). */
 #define TEST_PORT 27991
