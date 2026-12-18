@@ -17,7 +17,8 @@ enum NetResult {
     NET_OK      = 0,  /* svi bajtovi su preneti */
     NET_CLOSED  = 1,  /* druga strana je uredno zatvorila vezu (recv vratio 0) */
     NET_TIMEOUT = 2,  /* isteklo vreme cekanja (WSAETIMEDOUT, npr. zbog SO_SNDTIMEO) */
-    NET_ERROR   = 3   /* ostale greske soketa */
+    NET_ERROR   = 3,  /* ostale greske soketa */
+    NET_BAD_MESSAGE = 4 /* primljena poruka krsi protokol (nepoznat tip / pogresna duzina) */
 };
 
 /*
