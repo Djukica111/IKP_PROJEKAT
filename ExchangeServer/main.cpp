@@ -5,6 +5,9 @@
 #include "Notify.h"
 #include <stdio.h>
 
+volatile LONG g_isRunning = 1;
+HANDLE g_shutdownEvent = 0;
+
 int main() {
     if (!initWinsock()) {
         printf("WinSock greska\n");

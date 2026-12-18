@@ -43,7 +43,17 @@ EngineResult MarketEngine::submitOffer(Offer offer, DynamicArray<Transaction>* n
     if (market.status == MARKET_CLOSED) return ENGINE_MARKET_CLOSED;
     if (market.offerIndex.find(offer.offerId)) return ENGINE_DUPLICATE_OFFER;
 
-    offer.sequenceNumber = static_cast<uint64_t>(InterlockedIncrement64(&nextSequence_));
+    if (offer.sequenceNumber == 0) {
+        offer.sequenceNumber = static_cast<uint64_t>(InterlockedIncrement64(&nextSequence_));
+    }
+    else {
+        const LONGLONG requestedSequence = static_cast<LONGLONG>(offer.sequenceNumber);
+        LONGLONG knownSequence = nextSequence_;
+        while (knownSequence < requestedSequence &&
+            InterlockedCompareExchange64(&nextSequence_, requestedSequence, knownSequence) != knownSequence) {
+            knownSequence = nextSequence_;
+        }
+    }
     if (!market.offerIndex.insert(offer, 0)) return ENGINE_MEMORY_ERROR;
 
     OfferHeap& orderBook = offer.side == OFFER_BUY ? market.buyOrders : market.sellOrders;
@@ -111,4 +121,14 @@ bool MarketEngine::getTransaction(unsigned int hour, size_t index, Transaction* 
     if (index >= market.transactionLog.size()) return false;
     *transaction = market.transactionLog[index];
     return true;
+}
+
+EngineResult MarketEngine::closeHour(unsigned int hour) {
+    if (hour >= HOUR_COUNT) return ENGINE_INVALID_HOUR;
+
+    HourMarket& market = markets_[hour];
+    CriticalSectionGuard guard(&market.lock);
+    if (market.status == MARKET_CLOSED) return ENGINE_MARKET_CLOSED;
+    market.status = MARKET_CLOSED;
+    return ENGINE_OK;
 }

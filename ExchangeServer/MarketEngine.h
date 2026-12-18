@@ -45,6 +45,9 @@ public:
     // Copies one persisted transaction from an hourly transaction log.
     bool getTransaction(unsigned int hour, size_t index, Transaction* transaction) const;
 
+    // Prevents further offers from entering one hour; expiry/statistics follow in a later phase.
+    EngineResult closeHour(unsigned int hour);
+
 private:
     struct HourMarket {
         CRITICAL_SECTION lock;

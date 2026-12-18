@@ -148,9 +148,13 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="MarketEngine.h" />
+    <ClInclude Include="MarketRuntime.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="MarketEngine.cpp" />
+    <ClCompile Include="MarketRuntime.cpp" />
+    <ClCompile Include="MarketWorker.cpp" />
+    <ClCompile Include="MarketCloser.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>

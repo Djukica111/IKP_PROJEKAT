@@ -10,6 +10,7 @@
 #endif
 #include <windows.h>
 #include <stdint.h>
+#include "MarketEngine.h"
 
 /*
  * Vremenski parametri trzista.
@@ -25,6 +26,9 @@ struct MarketConfig {
  * Parametar: cfg - vremenski parametri. Povratna vrednost: true pri uspehu.
  */
 bool Market_InitAll(const MarketConfig* cfg);
+
+/* Kopira trenutno stanje jednog sata; koristi se za dijagnostiku i jedinicne testove. */
+bool Market_GetSnapshot(unsigned int hour, MarketSnapshot* snapshot);
 
 /*
  * Oslobadja sve knjige ponuda i brave. Poziva se posle zavrsetka radnih niti i Market Closer niti.

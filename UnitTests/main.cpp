@@ -10,6 +10,10 @@
 #include "OfferHashTable.h"
 #include "OfferHeap.h"
 #include "../ExchangeServer/MarketEngine.h"
+#include "../ExchangeServer/Market.h"
+#include "../ExchangeServer/ServerGlobals.h"
+#include "RingBuffer.h"
+#include "Protocol.h"
 #include "TestFramework.h"
 #include "NetworkTests.h"
 #include "RingBufferTests.h"
@@ -245,6 +249,62 @@ static void TestMultipleMatchesInSellPriorityOrder() {
     CHECK(snapshot.buyOfferCount == 0 && snapshot.sellOfferCount == 0);
 }
 
+static void TestWorkerThreadProcessesSubmitRequest() {
+    MarketConfig config = { 60000, 60000 };
+    RingBuffer requests = {};
+    CHECK(Market_InitAll(&config));
+    CHECK(RingBuffer_Init(&requests, 4, g_shutdownEvent));
+
+    HANDLE worker = CreateThread(0, 0, WorkerThread, &requests, 0, 0);
+    CHECK(worker != 0);
+    Request request = {};
+    request.msg_type = MSG_SUBMIT_OFFER;
+    request.side = SIDE_BUY;
+    request.hour = 2;
+    request.trader_id = 700;
+    request.seq_num = 900;
+    request.offer_id = 900;
+    request.price_cents = 5100;
+    request.qty_kwh = 8;
+    CHECK(RingBuffer_Push(&requests, &request));
+
+    MarketSnapshot snapshot = {};
+    bool processed = false;
+    for (int attempt = 0; attempt < 100; ++attempt) {
+        if (Market_GetSnapshot(2, &snapshot) && snapshot.buyOfferCount == 1) {
+            processed = true;
+            break;
+        }
+        Sleep(10);
+    }
+    CHECK(processed);
+    CHECK(snapshot.hasBestBuy && snapshot.bestBuy.offerId == 900);
+    CHECK(snapshot.bestBuy.sequenceNumber == 900);
+
+    SetEvent(g_shutdownEvent);
+    CHECK(WaitForSingleObject(worker, 2000) == WAIT_OBJECT_0);
+    CloseHandle(worker);
+    RingBuffer_Destroy(&requests);
+    Market_DestroyAll();
+}
+
+static void TestMarketCloserThreadClosesHours() {
+    MarketConfig config = { 1, 1 };
+    CHECK(Market_InitAll(&config));
+    HANDLE closer = CreateThread(0, 0, MarketCloserThread, 0, 0, 0);
+    CHECK(closer != 0);
+    CHECK(WaitForSingleObject(closer, 5000) == WAIT_OBJECT_0);
+
+    MarketSnapshot first = {};
+    MarketSnapshot last = {};
+    CHECK(Market_GetSnapshot(0, &first));
+    CHECK(Market_GetSnapshot(MarketEngine::HOUR_COUNT - 1, &last));
+    CHECK(first.status == MARKET_CLOSED);
+    CHECK(last.status == MARKET_CLOSED);
+    CloseHandle(closer);
+    Market_DestroyAll();
+}
+
 int main() {
     /* Strukture podataka */
     TestPriorityRules();
@@ -255,6 +315,8 @@ int main() {
     TestHourlyMarketIsolationAndValidation();
     TestMakerPriceAndPartialFill();
     TestMultipleMatchesInSellPriorityOrder();
+    TestWorkerThreadProcessesSubmitRequest();
+    TestMarketCloserThreadClosesHours();
     printf("Strukture podataka - passed: %d, failed: %d\n", gPassed, gFailed);
 
     /* Mrezna biblioteka, kruzni bafer (TestFramework.h brojaci) */
