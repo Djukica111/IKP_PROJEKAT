@@ -122,3 +122,13 @@ bool MarketEngine::getTransaction(unsigned int hour, size_t index, Transaction* 
     *transaction = market.transactionLog[index];
     return true;
 }
+
+EngineResult MarketEngine::closeHour(unsigned int hour) {
+    if (hour >= HOUR_COUNT) return ENGINE_INVALID_HOUR;
+
+    HourMarket& market = markets_[hour];
+    CriticalSectionGuard guard(&market.lock);
+    if (market.status == MARKET_CLOSED) return ENGINE_MARKET_CLOSED;
+    market.status = MARKET_CLOSED;
+    return ENGINE_OK;
+}

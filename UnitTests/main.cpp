@@ -288,6 +288,23 @@ static void TestWorkerThreadProcessesSubmitRequest() {
     Market_DestroyAll();
 }
 
+static void TestMarketCloserThreadClosesHours() {
+    MarketConfig config = { 1, 1 };
+    CHECK(Market_InitAll(&config));
+    HANDLE closer = CreateThread(0, 0, MarketCloserThread, 0, 0, 0);
+    CHECK(closer != 0);
+    CHECK(WaitForSingleObject(closer, 5000) == WAIT_OBJECT_0);
+
+    MarketSnapshot first = {};
+    MarketSnapshot last = {};
+    CHECK(Market_GetSnapshot(0, &first));
+    CHECK(Market_GetSnapshot(MarketEngine::HOUR_COUNT - 1, &last));
+    CHECK(first.status == MARKET_CLOSED);
+    CHECK(last.status == MARKET_CLOSED);
+    CloseHandle(closer);
+    Market_DestroyAll();
+}
+
 int main() {
     /* Strukture podataka */
     TestPriorityRules();
@@ -299,6 +316,7 @@ int main() {
     TestMakerPriceAndPartialFill();
     TestMultipleMatchesInSellPriorityOrder();
     TestWorkerThreadProcessesSubmitRequest();
+    TestMarketCloserThreadClosesHours();
     printf("Strukture podataka - passed: %d, failed: %d\n", gPassed, gFailed);
 
     /* Mrezna biblioteka, kruzni bafer (TestFramework.h brojaci) */
