@@ -143,6 +143,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\ExchangeServer\MarketEngine.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="NetworkTests.cpp" />
     <ClCompile Include="RingBufferTests.cpp" />
