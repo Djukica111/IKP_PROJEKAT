@@ -3,6 +3,7 @@
 #include "DynamicArray.h"
 #include "OfferHashTable.h"
 #include "OfferHeap.h"
+#include "../ExchangeServer/MarketEngine.h"
 
 static int gPassed = 0;
 static int gFailed = 0;
@@ -22,6 +23,13 @@ static Offer MakeOffer(uint64_t offerId, uint64_t traderId, OfferSide side,
     offer.remainingQuantity = quantity;
     offer.sequenceNumber = sequenceNumber;
     offer.hour = 3;
+    return offer;
+}
+
+static Offer MakeMarketOffer(uint64_t offerId, uint64_t traderId, OfferSide side,
+    uint64_t priceCents, uint64_t quantity, unsigned int hour) {
+    Offer offer = MakeOffer(offerId, traderId, side, priceCents, quantity, 0);
+    offer.hour = hour;
     return offer;
 }
 
@@ -150,12 +158,42 @@ static void TestLargeHeapOrdering() {
     CHECK(index.size() == 0);
 }
 
+static void TestHourlyMarketIsolationAndValidation() {
+    MarketEngine engine;
+    MarketSnapshot snapshot = {};
+    DynamicArray<Transaction> trades;
+    Offer first = MakeMarketOffer(100, 10, OFFER_BUY, 5000, 7, 4);
+    Offer second = MakeMarketOffer(101, 11, OFFER_BUY, 5000, 3, 4);
+    Offer otherHour = MakeMarketOffer(102, 12, OFFER_SELL, 5400, 2, 5);
+
+    CHECK(engine.submitOffer(first, &trades) == ENGINE_OK);
+    CHECK(trades.empty());
+    CHECK(engine.submitOffer(second, &trades) == ENGINE_OK);
+    CHECK(engine.submitOffer(otherHour, &trades) == ENGINE_OK);
+    CHECK(engine.getSnapshot(4, &snapshot) == ENGINE_OK);
+    CHECK(snapshot.status == MARKET_OPEN);
+    CHECK(snapshot.buyOfferCount == 2);
+    CHECK(snapshot.sellOfferCount == 0);
+    CHECK(snapshot.hasBestBuy && snapshot.bestBuy.offerId == 100);
+    CHECK(snapshot.bestBuy.sequenceNumber == 1);
+    CHECK(engine.getSnapshot(5, &snapshot) == ENGINE_OK);
+    CHECK(snapshot.buyOfferCount == 0);
+    CHECK(snapshot.sellOfferCount == 1);
+    CHECK(engine.submitOffer(first, 0) == ENGINE_DUPLICATE_OFFER);
+
+    Offer invalidHour = MakeMarketOffer(103, 13, OFFER_BUY, 5000, 1, MarketEngine::HOUR_COUNT);
+    Offer invalidQuantity = MakeMarketOffer(104, 14, OFFER_BUY, 5000, 0, 6);
+    CHECK(engine.submitOffer(invalidHour, 0) == ENGINE_INVALID_HOUR);
+    CHECK(engine.submitOffer(invalidQuantity, 0) == ENGINE_INVALID_OFFER);
+}
+
 int main() {
     TestPriorityRules();
     TestDynamicArray();
     TestOfferHashTable();
     TestOfferHeapsAndIndex();
     TestLargeHeapOrdering();
+    TestHourlyMarketIsolationAndValidation();
 
     printf("Tests passed: %d, failed: %d\n", gPassed, gFailed);
     return gFailed == 0 ? 0 : 1;

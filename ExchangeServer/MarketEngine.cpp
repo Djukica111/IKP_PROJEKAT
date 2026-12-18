@@ -33,6 +33,32 @@ bool MarketEngine::isValidOffer(const Offer& offer) {
         (offer.side == OFFER_BUY || offer.side == OFFER_SELL);
 }
 
+EngineResult MarketEngine::submitOffer(Offer offer, DynamicArray<Transaction>* newTransactions) {
+    if (!isValidOffer(offer)) {
+        return offer.hour >= HOUR_COUNT ? ENGINE_INVALID_HOUR : ENGINE_INVALID_OFFER;
+    }
+
+    HourMarket& market = markets_[offer.hour];
+    CriticalSectionGuard guard(&market.lock);
+    if (market.status == MARKET_CLOSED) return ENGINE_MARKET_CLOSED;
+    if (market.offerIndex.find(offer.offerId)) return ENGINE_DUPLICATE_OFFER;
+
+    offer.sequenceNumber = static_cast<uint64_t>(InterlockedIncrement64(&nextSequence_));
+    if (!market.offerIndex.insert(offer, 0)) return ENGINE_MEMORY_ERROR;
+
+    OfferHeap& orderBook = offer.side == OFFER_BUY ? market.buyOrders : market.sellOrders;
+    if (!orderBook.insert(offer)) {
+        market.offerIndex.remove(offer.offerId);
+        return ENGINE_MEMORY_ERROR;
+    }
+
+    return matchOrders(market, newTransactions) ? ENGINE_OK : ENGINE_MEMORY_ERROR;
+}
+
+bool MarketEngine::matchOrders(HourMarket&, DynamicArray<Transaction>*) {
+    return true;
+}
+
 EngineResult MarketEngine::getSnapshot(unsigned int hour, MarketSnapshot* snapshot) const {
     if (!snapshot) return ENGINE_INVALID_OFFER;
     if (hour >= HOUR_COUNT) return ENGINE_INVALID_HOUR;
