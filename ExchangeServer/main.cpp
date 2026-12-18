@@ -1,4 +1,8 @@
 #include "Network.h"
+#include "RingBuffer.h"
+#include "ServerGlobals.h"
+#include "Market.h"
+#include "Notify.h"
 #include <stdio.h>
 
 int main() {
@@ -7,6 +11,6 @@ int main() {
         return 1;
     }
     printf("WinSock radi\n");
-    WSACleanup();
+    cleanupWinsock();
     return 0;
 }

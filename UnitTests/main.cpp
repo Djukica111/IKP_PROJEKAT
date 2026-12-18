@@ -1,10 +1,24 @@
+/*
+ * UnitTests - zajednicki ulaz za jedinicne testove.
+ *  - Testovi struktura podataka (Domain, DynamicArray, OfferHashTable, OfferHeap) su ispod.
+ *  - Testovi mrezne biblioteke su u NetworkTests.cpp (runNetworkTests).
+ * Na kraju se ispisuje zbirni rezultat obe grupe.
+ */
 #include <stdio.h>
 #include "Domain.h"
 #include "DynamicArray.h"
 #include "OfferHashTable.h"
 #include "OfferHeap.h"
 #include "../ExchangeServer/MarketEngine.h"
+#include "TestFramework.h"
+#include "NetworkTests.h"
+#include "RingBufferTests.h"
 
+/* Brojaci za TestFramework.h (mrezni testovi). */
+int g_testChecks = 0;
+int g_testFailures = 0;
+
+/* Brojaci za testove struktura podataka. */
 static int gPassed = 0;
 static int gFailed = 0;
 
@@ -232,6 +246,7 @@ static void TestMultipleMatchesInSellPriorityOrder() {
 }
 
 int main() {
+    /* Strukture podataka */
     TestPriorityRules();
     TestDynamicArray();
     TestOfferHashTable();
@@ -240,7 +255,15 @@ int main() {
     TestHourlyMarketIsolationAndValidation();
     TestMakerPriceAndPartialFill();
     TestMultipleMatchesInSellPriorityOrder();
+    printf("Strukture podataka - passed: %d, failed: %d\n", gPassed, gFailed);
 
-    printf("Tests passed: %d, failed: %d\n", gPassed, gFailed);
-    return gFailed == 0 ? 0 : 1;
+    /* Mrezna biblioteka, kruzni bafer (TestFramework.h brojaci) */
+    runNetworkTests();
+    runRingBufferTests();
+    printf("Mreza i kruzni bafer - passed: %d, failed: %d\n",
+           g_testChecks - g_testFailures, g_testFailures);
+
+    int failed = gFailed + g_testFailures;
+    printf("\nTests passed: %d, failed: %d\n", gPassed + g_testChecks - g_testFailures, failed);
+    return failed == 0 ? 0 : 1;
 }
