@@ -11,6 +11,7 @@
 #include "OfferHeap.h"
 #include "TestFramework.h"
 #include "NetworkTests.h"
+#include "RingBufferTests.h"
 
 /* Brojaci za TestFramework.h (mrezni testovi). */
 int g_testChecks = 0;
@@ -172,9 +173,10 @@ int main() {
     TestLargeHeapOrdering();
     printf("Strukture podataka - passed: %d, failed: %d\n", gPassed, gFailed);
 
-    /* Mrezna biblioteka */
+    /* Mrezna biblioteka, kruzni bafer (TestFramework.h brojaci) */
     runNetworkTests();
-    printf("Mrezna biblioteka - passed: %d, failed: %d\n",
+    runRingBufferTests();
+    printf("Mreza i kruzni bafer - passed: %d, failed: %d\n",
            g_testChecks - g_testFailures, g_testFailures);
 
     int failed = gFailed + g_testFailures;
