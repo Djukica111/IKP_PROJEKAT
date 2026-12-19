@@ -151,11 +151,13 @@
     <ClCompile Include="Evaluator.cpp" />
     <ClCompile Include="ClientConnection.cpp" />
     <ClCompile Include="ClientCommand.cpp" />
+    <ClCompile Include="MessageFormat.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Evaluator.h" />
     <ClInclude Include="ClientConnection.h" />
     <ClInclude Include="ClientCommand.h" />
+    <ClInclude Include="MessageFormat.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">

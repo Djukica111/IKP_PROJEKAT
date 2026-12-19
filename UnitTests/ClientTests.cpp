@@ -5,6 +5,8 @@
 #include "Domain.h"
 #include "../TraderClient/ClientCommand.h"
 #include "../TraderClient/ClientConnection.h"
+#include "../TraderClient/MessageFormat.h"
+#include <string.h>
 
 static const unsigned short TEST_PORT = 27995;
 
@@ -139,6 +141,45 @@ static void testCommands() {
     }
 }
 
+static bool formatsAs(uint8_t type, const uint8_t* body, int length, const char* expected) {
+    const MsgHeader header = { static_cast<uint32_t>(length), type, 0 };
+    char text[MESSAGE_TEXT_SIZE];
+    return Message_Format(&header, body, text) && strcmp(text, expected) == 0;
+}
+
+static void testMessageFormat() {
+    uint8_t body[PROTOCOL_MAX_BODY_SIZE];
+    OfferAckMsg ack = { 77, 5, OFFER_STATUS_ACTIVE, 1 };
+    TEST_CHECK(formatsAs(MSG_OFFER_ACK, body, serializeOfferAck(&ack, body), "Ponuda 77 za sat 5 je prihvacena"));
+    ack.status = OFFER_STATUS_CANCELLED;
+    TEST_CHECK(formatsAs(MSG_OFFER_ACK, body, serializeOfferAck(&ack, body), "Ponuda 77 za sat 5 je povucena"));
+
+    const TradeExecMsg trade = { 9, 77, 5, SIDE_SELL, 4805, 10000, 5001, 1 };
+    TEST_CHECK(formatsAs(MSG_TRADE_EXEC, body, serializeTradeExec(&trade, body),
+        "TRANSAKCIJA #9: prodato 10.000 MWh po 48.05 EUR/MWh, ponuda 77, sat 5, preostalo 5.001 MWh"));
+    const TradeExecMsg largest = { UINT64_MAX, UINT64_MAX, 255, SIDE_BUY, UINT64_MAX, UINT64_MAX, UINT64_MAX, 1 };
+    const MsgHeader header = { BODY_SIZE_TRADE_EXEC, MSG_TRADE_EXEC, 0 };
+    char text[MESSAGE_TEXT_SIZE];
+    serializeTradeExec(&largest, body);
+    TEST_CHECK(Message_Format(&header, body, text)); /* najduza poruka staje u bafer */
+
+    HourResultMsg result = { 5, 10000, 4800 };
+    TEST_CHECK(formatsAs(MSG_HOUR_RESULT, body, serializeHourResult(&result, body),
+        "Sat 5 je zatvoren: ukupno 10.000 MWh, prosecna cena 48.00 EUR/MWh"));
+    result.total_qty_kwh = 0;
+    TEST_CHECK(formatsAs(MSG_HOUR_RESULT, body, serializeHourResult(&result, body), "Sat 5 je zatvoren bez transakcija"));
+    const OfferExpiredMsg expired = { 77, 5, 5000 };
+    TEST_CHECK(formatsAs(MSG_OFFER_EXPIRED, body, serializeOfferExpired(&expired, body),
+        "Ponuda 77 za sat 5 je istekla, neispunjeno 5.000 MWh"));
+    ErrorMsg error = { ERR_UNAUTHORIZED_CANCEL, 77 };
+    TEST_CHECK(formatsAs(MSG_ERROR, body, serializeError(&error, body), "GRESKA 2: ponuda pripada drugom trgovcu (ponuda 77)"));
+    error.error_code = ERR_MARKET_CLOSED;
+    TEST_CHECK(formatsAs(MSG_ERROR, body, serializeError(&error, body), "GRESKA 1: trgovanje za taj sat je zatvoreno"));
+
+    TEST_CHECK(!formatsAs(MSG_LOGIN, body, BODY_SIZE_LOGIN, ""));
+    TEST_CHECK(!formatsAs(MSG_ERROR, body, BODY_SIZE_ERROR - 1, ""));
+}
+
 void runClientTests() {
     TEST_CHECK(initWinsock());
     SOCKET listenSocket = createListenSocket(TEST_PORT, 4);
@@ -151,6 +192,8 @@ void runClientTests() {
 
     TEST_SECTION("Klijent: citanje komandi");
     testCommands();
+    TEST_SECTION("Klijent: ispis obavestenja");
+    testMessageFormat();
 
     ClientConnection client;
     TEST_CHECK(!Client_Connect(&client, "127.0.0.1", TEST_PORT, 1, recordMessage, 0)); /* server ne radi */
