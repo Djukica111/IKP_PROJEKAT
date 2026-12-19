@@ -157,11 +157,13 @@
     <ClCompile Include="MarketCloser.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Notify.cpp" />
+    <ClCompile Include="Sessions.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Market.h" />
     <ClInclude Include="Notify.h" />
     <ClInclude Include="ServerGlobals.h" />
+    <ClInclude Include="Sessions.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">
