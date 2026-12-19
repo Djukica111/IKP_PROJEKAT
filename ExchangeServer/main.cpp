@@ -13,6 +13,7 @@
 #include "Market.h"
 #include "RequestHandler.h"
 #include "RingBuffer.h"
+#include "Sender.h"
 #include "ServerGlobals.h"
 #include "Sessions.h"
 #include <stdio.h>
@@ -64,7 +65,7 @@ static void waitForExitCommand() {
 
 /* Pokrece niti, ceka komandu za zaustavljanje i ceka da se sve niti zavrse. */
 static bool runThreads(const ServerConfig* config, RingBuffer* requests, AcceptorArgs* acceptor) {
-    HANDLE threads[MAX_WORKERS + 2];
+    HANDLE threads[MAX_WORKERS + 3]; /* i Market Closer, Sender i Acceptor */
     DWORD count = 0;
     bool started = true;
     for (int i = 0; i < config->workerCount && started; ++i) {
@@ -74,6 +75,11 @@ static bool runThreads(const ServerConfig* config, RingBuffer* requests, Accepto
     }
     if (started) {
         threads[count] = CreateThread(0, 0, MarketCloserThread, 0, 0, 0);
+        started = threads[count] != 0;
+        if (started) ++count;
+    }
+    if (started) {
+        threads[count] = CreateThread(0, 0, SenderThread, 0, 0, 0);
         started = threads[count] != 0;
         if (started) ++count;
     }
