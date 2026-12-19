@@ -157,6 +157,8 @@
     <ClCompile Include="FifoQueueTests.cpp" />
     <ClCompile Include="SessionTests.cpp" />
     <ClCompile Include="..\ExchangeServer\Sessions.cpp" />
+    <ClCompile Include="AcceptorTests.cpp" />
+    <ClCompile Include="..\ExchangeServer\Acceptor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestFramework.h" />
@@ -166,6 +168,7 @@
     <ClInclude Include="NotifyRecorder.h" />
     <ClInclude Include="FifoQueueTests.h" />
     <ClInclude Include="SessionTests.h" />
+    <ClInclude Include="AcceptorTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">

@@ -22,6 +22,7 @@
 #include "FifoQueueTests.h"
 #include "MarketTests.h"
 #include "SessionTests.h"
+#include "AcceptorTests.h"
 
 /* Brojaci za TestFramework.h (mrezni testovi). */
 int g_testChecks = 0;
@@ -335,13 +336,14 @@ int main() {
     runFifoQueueTests();
     runMarketTests();
     runSessionTests();
+    runAcceptorTests();
 
     _CrtMemCheckpoint(&after);
     const bool leaked = _CrtMemDifference(&difference, &before, &after) != 0;
     if (leaked) _CrtMemDumpStatistics(&difference);
     TEST_SECTION("Curenje memorije (samo Debug)");
     TEST_CHECK(!leaked);
-    printf("Mreza, redovi, trziste i sesije - passed: %d, failed: %d\n",
+    printf("Mreza, redovi, trziste i server - passed: %d, failed: %d\n",
            g_testChecks - g_testFailures, g_testFailures);
 
     int failed = gFailed + g_testFailures;
