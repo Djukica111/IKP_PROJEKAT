@@ -24,6 +24,8 @@
 #include "SessionTests.h"
 #include "AcceptorTests.h"
 #include "RequestHandlerTests.h"
+#include "SenderTests.h"
+#include "CommandReaderTests.h"
 
 /* Brojaci za TestFramework.h (mrezni testovi). */
 int g_testChecks = 0;
@@ -339,6 +341,8 @@ int main() {
     runSessionTests();
     runAcceptorTests();
     runRequestHandlerTests();
+    runSenderTests();
+    runCommandReaderTests();
 
     _CrtMemCheckpoint(&after);
     const bool leaked = _CrtMemDifference(&difference, &before, &after) != 0;

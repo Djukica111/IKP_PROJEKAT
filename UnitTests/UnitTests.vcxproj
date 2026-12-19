@@ -161,6 +161,10 @@
     <ClCompile Include="..\ExchangeServer\Acceptor.cpp" />
     <ClCompile Include="RequestHandlerTests.cpp" />
     <ClCompile Include="..\ExchangeServer\RequestHandler.cpp" />
+    <ClCompile Include="SenderTests.cpp" />
+    <ClCompile Include="..\ExchangeServer\Sender.cpp" />
+    <ClCompile Include="CommandReaderTests.cpp" />
+    <ClCompile Include="..\ExchangeServer\CommandReader.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestFramework.h" />
@@ -172,6 +176,8 @@
     <ClInclude Include="SessionTests.h" />
     <ClInclude Include="AcceptorTests.h" />
     <ClInclude Include="RequestHandlerTests.h" />
+    <ClInclude Include="SenderTests.h" />
+    <ClInclude Include="CommandReaderTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">
