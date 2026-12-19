@@ -156,6 +156,7 @@
     <ClCompile Include="MarketWorker.cpp" />
     <ClCompile Include="MarketCloser.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="Notify.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Market.h" />

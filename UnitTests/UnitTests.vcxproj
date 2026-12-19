@@ -151,11 +151,16 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="NetworkTests.cpp" />
     <ClCompile Include="RingBufferTests.cpp" />
+    <ClCompile Include="MarketTests.cpp" />
+    <ClCompile Include="NotifyRecorder.cpp" />
+    <ClCompile Include="..\TraderClient\Evaluator.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestFramework.h" />
     <ClInclude Include="NetworkTests.h" />
     <ClInclude Include="RingBufferTests.h" />
+    <ClInclude Include="MarketTests.h" />
+    <ClInclude Include="NotifyRecorder.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">
