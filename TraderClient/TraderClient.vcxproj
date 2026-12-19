@@ -152,6 +152,7 @@
     <ClCompile Include="ClientConnection.cpp" />
     <ClCompile Include="ClientCommand.cpp" />
     <ClCompile Include="MessageFormat.cpp" />
+    <ClCompile Include="..\ExchangeServer\CommandReader.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Evaluator.h" />
