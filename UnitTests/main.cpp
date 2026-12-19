@@ -1,10 +1,12 @@
 /*
  * UnitTests - zajednicki ulaz za jedinicne testove.
  *  - Testovi struktura podataka (Domain, DynamicArray, OfferHashTable, OfferHeap) su ispod.
+ *  - Scenariji trzista 1-5, konkurentni test i evaluator su u MarketTests.cpp (runMarketTests).
  *  - Testovi mrezne biblioteke su u NetworkTests.cpp (runNetworkTests).
  * Na kraju se ispisuje zbirni rezultat obe grupe.
  */
 #include <stdio.h>
+#include <crtdbg.h>
 #include "Domain.h"
 #include "DynamicArray.h"
 #include "OfferHashTable.h"
@@ -17,6 +19,7 @@
 #include "TestFramework.h"
 #include "NetworkTests.h"
 #include "RingBufferTests.h"
+#include "MarketTests.h"
 
 /* Brojaci za TestFramework.h (mrezni testovi). */
 int g_testChecks = 0;
@@ -306,6 +309,11 @@ static void TestMarketCloserThreadClosesHours() {
 }
 
 int main() {
+    /* Debug build: poredi stanje heap-a pre i posle svih testova (curenje memorije). */
+    _CrtMemState before, after, difference;
+    _CrtMemCheckpoint(&before);
+    (void)before; (void)after; (void)difference; /* u Release-u su _Crt pozivi prazni */
+
     /* Strukture podataka */
     TestPriorityRules();
     TestDynamicArray();
@@ -322,7 +330,14 @@ int main() {
     /* Mrezna biblioteka, kruzni bafer (TestFramework.h brojaci) */
     runNetworkTests();
     runRingBufferTests();
-    printf("Mreza i kruzni bafer - passed: %d, failed: %d\n",
+    runMarketTests();
+
+    _CrtMemCheckpoint(&after);
+    const bool leaked = _CrtMemDifference(&difference, &before, &after) != 0;
+    if (leaked) _CrtMemDumpStatistics(&difference);
+    TEST_SECTION("Curenje memorije (samo Debug)");
+    TEST_CHECK(!leaked);
+    printf("Mreza, kruzni bafer i trziste - passed: %d, failed: %d\n",
            g_testChecks - g_testFailures, g_testFailures);
 
     int failed = gFailed + g_testFailures;

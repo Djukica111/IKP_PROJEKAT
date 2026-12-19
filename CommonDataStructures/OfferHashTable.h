@@ -1,10 +1,15 @@
 #pragma once
+/*
+ * OfferHashTable.h
+ * Hash tabela sa ulancavanjem: offer_id -> pozicija ponude u heap-u.
+ * Svaki sat ima svoju tabelu. Nije thread-safe: stiti je hourLock tog sata.
+ */
 
 #include <stdint.h>
 #include <stddef.h>
-#include <new>
 #include "Domain.h"
 
+/* Jedan zapis indeksa. Strana odredjuje u kom heap-u (BUY ili SELL) vazi heapIndex. */
 struct OfferIndexEntry {
     uint64_t offerId;
     uint64_t ownerTraderId;
@@ -14,83 +19,39 @@ struct OfferIndexEntry {
 
 class OfferHashTable {
 public:
-    explicit OfferHashTable(size_t bucketCount = 257) : bucketCount_(bucketCount), buckets_(0), size_(0) {
-        buckets_ = new (std::nothrow) Node*[bucketCount_]();
-    }
-
-    ~OfferHashTable() { clear(); delete[] buckets_; }
+    /* Alocira niz lanaca. Ako alokacija ne uspe, svaki insert vraca false. */
+    explicit OfferHashTable(size_t bucketCount = 257);
+    /* Oslobadja sve cvorove i niz lanaca. */
+    ~OfferHashTable();
     OfferHashTable(const OfferHashTable&) = delete;
     OfferHashTable& operator=(const OfferHashTable&) = delete;
 
-    bool insert(const Offer& offer, size_t heapIndex) {
-        if (!buckets_ || find(offer.offerId)) return false;
-        const size_t bucket = hash(offer.offerId);
-        Node* node = new (std::nothrow) Node;
-        if (!node) return false;
-        node->entry.offerId = offer.offerId;
-        node->entry.ownerTraderId = offer.traderId;
-        node->entry.heapIndex = heapIndex;
-        node->entry.side = offer.side;
-        node->next = buckets_[bucket];
-        buckets_[bucket] = node;
-        ++size_;
-        return true;
-    }
+    /* Dodaje ponudu. Vraca false ako offer_id vec postoji ili nema memorije. O(1) prosecno. */
+    bool insert(const Offer& offer, size_t heapIndex);
 
-    OfferIndexEntry* find(uint64_t offerId) {
-        if (!buckets_) return 0;
-        for (Node* node = buckets_[hash(offerId)]; node; node = node->next) {
-            if (node->entry.offerId == offerId) return &node->entry;
-        }
-        return 0;
-    }
+    /* Vraca zapis za offer_id ili 0 ako ne postoji. Pokazivac vazi do uklanjanja zapisa. */
+    OfferIndexEntry* find(uint64_t offerId);
+    const OfferIndexEntry* find(uint64_t offerId) const;
 
-    const OfferIndexEntry* find(uint64_t offerId) const {
-        return const_cast<OfferHashTable*>(this)->find(offerId);
-    }
+    /* Menja poziciju ponude u heap-u. Vraca false ako ponuda ne postoji. */
+    bool updateIndex(uint64_t offerId, size_t heapIndex);
 
-    bool updateIndex(uint64_t offerId, size_t heapIndex) {
-        OfferIndexEntry* entry = find(offerId);
-        if (!entry) return false;
-        entry->heapIndex = heapIndex;
-        return true;
-    }
+    /* Brise ponudu iz tabele. Vraca false ako ne postoji. */
+    bool remove(uint64_t offerId);
 
-    bool remove(uint64_t offerId) {
-        if (!buckets_) return false;
-        Node** current = &buckets_[hash(offerId)];
-        while (*current) {
-            if ((*current)->entry.offerId == offerId) {
-                Node* erased = *current;
-                *current = erased->next;
-                delete erased;
-                --size_;
-                return true;
-            }
-            current = &((*current)->next);
-        }
-        return false;
-    }
+    /* Brise sve ponude i oslobadja cvorove; tabela ostaje upotrebljiva. */
+    void clear();
 
-    void clear() {
-        if (!buckets_) return;
-        for (size_t i = 0; i < bucketCount_; ++i) {
-            Node* node = buckets_[i];
-            while (node) {
-                Node* next = node->next;
-                delete node;
-                node = next;
-            }
-            buckets_[i] = 0;
-        }
-        size_ = 0;
-    }
-
+    /* Broj ponuda u tabeli. */
     size_t size() const { return size_; }
 
 private:
-    struct Node { OfferIndexEntry entry; Node* next; };
-    size_t hash(uint64_t offerId) const { return static_cast<size_t>(offerId % bucketCount_); }
+    struct Node {
+        OfferIndexEntry entry;
+        Node* next;
+    };
+
+    size_t hash(uint64_t offerId) const;
 
     size_t bucketCount_;
     Node** buckets_;

@@ -29,7 +29,6 @@ bool Market_InitAll(const MarketConfig* cfg) {
 
     g_marketConfig = *cfg;
     g_marketEngine = engine;
-    InterlockedExchange(&g_isRunning, 1);
     return true;
 }
 

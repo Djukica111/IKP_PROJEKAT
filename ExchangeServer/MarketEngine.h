@@ -1,4 +1,10 @@
 #pragma once
+/*
+ * MarketEngine.h
+ * Knjige ponuda za 24 sata narednog dana: prijem, uparivanje, povlacenje i zatvaranje sata.
+ * Svaki sat ima svoju kriticnu sekciju (hourLock), pa se razliciti sati obradjuju paralelno.
+ * Engine ne salje obavestenja; vraca podatke pozivaocu, koji ih salje kada je brava otpustena.
+ */
 
 #include <windows.h>
 #include "Domain.h"
@@ -12,9 +18,12 @@ enum EngineResult {
     ENGINE_INVALID_OFFER,
     ENGINE_MARKET_CLOSED,
     ENGINE_DUPLICATE_OFFER,
+    ENGINE_OFFER_NOT_FOUND,
+    ENGINE_UNAUTHORIZED,
     ENGINE_MEMORY_ERROR
 };
 
+/* Kopija stanja jedne knjige ponuda. */
 struct MarketSnapshot {
     MarketStatus status;
     size_t buyOfferCount;
@@ -26,7 +35,6 @@ struct MarketSnapshot {
     bool hasBestSell;
 };
 
-// Thread-safe in-memory order books for the 24 hours of the next trading day.
 class MarketEngine {
 public:
     static const unsigned int HOUR_COUNT = 24;
@@ -36,17 +44,34 @@ public:
     MarketEngine(const MarketEngine&) = delete;
     MarketEngine& operator=(const MarketEngine&) = delete;
 
-    // Adds an offer, assigns its price-time sequence and records every resulting trade.
+    /*
+     * Dodaje ponudu i odmah je uparuje. Nove transakcije se dodaju u newTransactions (moze 0).
+     * Ako je offer.sequenceNumber 0, engine dodeljuje sledeci redni broj.
+     * ENGINE_OK znaci da je ponuda prihvacena, cak i kada je potpuno ispunjena.
+     */
     EngineResult submitOffer(Offer offer, DynamicArray<Transaction>* newTransactions = 0);
 
-    // Copies a consistent read-only view of one hourly order book.
+    /*
+     * Povlaci preostalu kolicinu ponude; izvrsene transakcije ostaju u evidenciji.
+     * Provere idu redom: sat otvoren, ponuda postoji, traderId je vlasnik.
+     * Povucena ponuda se kopira u removed (moze 0).
+     */
+    EngineResult cancelOffer(unsigned int hour, uint64_t offerId, uint64_t traderId, Offer* removed = 0);
+
+    /* Kopira konzistentno stanje jedne knjige ponuda. */
     EngineResult getSnapshot(unsigned int hour, MarketSnapshot* snapshot) const;
 
-    // Copies one persisted transaction from an hourly transaction log.
+    /* Kopira jednu transakciju iz evidencije sata. Vraca false ako ne postoji. */
     bool getTransaction(unsigned int hour, size_t index, Transaction* transaction) const;
 
-    // Prevents further offers from entering one hour; expiry/statistics follow in a later phase.
-    EngineResult closeHour(unsigned int hour);
+    /*
+     * Zatvara sat: postavlja CLOSED, racuna statistiku i prazni knjigu ponuda.
+     * Neispunjene ponude se dodaju u expired, a statistika upisuje u statistics (oba mogu biti 0).
+     * ENGINE_MEMORY_ERROR: sat je zatvoren i statistika je ispravna, ali lista expired nije popunjena.
+     * ENGINE_MARKET_CLOSED: sat je vec bio zatvoren.
+     */
+    EngineResult closeHour(unsigned int hour, DynamicArray<Offer>* expired = 0,
+        HourStatistics* statistics = 0);
 
 private:
     struct HourMarket {
@@ -64,8 +89,10 @@ private:
     };
 
     static bool isValidOffer(const Offer& offer);
-    static bool matchOrders(HourMarket& market, DynamicArray<Transaction>* newTransactions);
+    static HourStatistics calculateStatistics(const DynamicArray<Transaction>& transactions);
+    void matchOrders(HourMarket& market, DynamicArray<Transaction>* newTransactions);
 
     HourMarket markets_[HOUR_COUNT];
     volatile LONGLONG nextSequence_;
+    volatile LONGLONG nextTransactionId_;
 };

@@ -23,13 +23,14 @@ MarketEngine::HourMarket::~HourMarket() {
     DeleteCriticalSection(&lock);
 }
 
-MarketEngine::MarketEngine() : nextSequence_(0) {}
+MarketEngine::MarketEngine() : nextSequence_(0), nextTransactionId_(0) {}
 
 MarketEngine::~MarketEngine() {}
 
 bool MarketEngine::isValidOffer(const Offer& offer) {
     return offer.offerId != 0 && offer.traderId != 0 && offer.hour < HOUR_COUNT &&
-        offer.priceCents != 0 && offer.remainingQuantity != 0 &&
+        offer.priceCents != 0 && offer.priceCents <= MAX_PRICE_CENTS &&
+        offer.remainingQuantity != 0 && offer.remainingQuantity <= MAX_QUANTITY_KWH &&
         (offer.side == OFFER_BUY || offer.side == OFFER_SELL);
 }
 
@@ -62,10 +63,11 @@ EngineResult MarketEngine::submitOffer(Offer offer, DynamicArray<Transaction>* n
         return ENGINE_MEMORY_ERROR;
     }
 
-    return matchOrders(market, newTransactions) ? ENGINE_OK : ENGINE_MEMORY_ERROR;
+    matchOrders(market, newTransactions);
+    return ENGINE_OK;
 }
 
-bool MarketEngine::matchOrders(HourMarket& market, DynamicArray<Transaction>* newTransactions) {
+void MarketEngine::matchOrders(HourMarket& market, DynamicArray<Transaction>* newTransactions) {
     while (!market.buyOrders.empty() && !market.sellOrders.empty()) {
         Offer* bestBuy = market.buyOrders.top();
         Offer* bestSell = market.sellOrders.top();
@@ -78,19 +80,44 @@ bool MarketEngine::matchOrders(HourMarket& market, DynamicArray<Transaction>* ne
         transaction.sellerTraderId = bestSell->traderId;
         transaction.quantity = bestBuy->remainingQuantity < bestSell->remainingQuantity
             ? bestBuy->remainingQuantity : bestSell->remainingQuantity;
-        transaction.priceCents = bestBuy->sequenceNumber < bestSell->sequenceNumber
-            ? bestBuy->priceCents : bestSell->priceCents;
+        /* Maker je ponuda sa manjim seq_num i ona odredjuje cenu. */
+        transaction.buyerIsTaker = bestBuy->sequenceNumber > bestSell->sequenceNumber;
+        transaction.priceCents = transaction.buyerIsTaker ? bestSell->priceCents : bestBuy->priceCents;
+        transaction.buyRemaining = bestBuy->remainingQuantity - transaction.quantity;
+        transaction.sellRemaining = bestSell->remainingQuantity - transaction.quantity;
+        transaction.buyTimestampUs = bestBuy->clientTimestampUs;
+        transaction.sellTimestampUs = bestSell->clientTimestampUs;
         transaction.hour = bestBuy->hour;
+        transaction.transactionId = static_cast<uint64_t>(InterlockedIncrement64(&nextTransactionId_));
 
-        if (!market.transactionLog.append(transaction)) return false;
-        if (newTransactions && !newTransactions->append(transaction)) return false;
+        /* Bez memorije transakcija se ne izvrsava ni delimicno: obe ponude ostaju u knjizi,
+           a uparivanje se nastavlja sa sledecom ponudom za ovaj sat. */
+        if (newTransactions && !newTransactions->append(transaction)) return;
+        if (!market.transactionLog.append(transaction)) {
+            if (newTransactions) newTransactions->removeLast();
+            return;
+        }
 
-        bestBuy->remainingQuantity -= transaction.quantity;
-        bestSell->remainingQuantity -= transaction.quantity;
-        if (bestBuy->remainingQuantity == 0) market.buyOrders.removeTop();
-        if (bestSell->remainingQuantity == 0) market.sellOrders.removeTop();
+        bestBuy->remainingQuantity = transaction.buyRemaining;
+        bestSell->remainingQuantity = transaction.sellRemaining;
+        if (transaction.buyRemaining == 0) market.buyOrders.removeTop();
+        if (transaction.sellRemaining == 0) market.sellOrders.removeTop();
     }
-    return true;
+}
+
+EngineResult MarketEngine::cancelOffer(unsigned int hour, uint64_t offerId, uint64_t traderId, Offer* removed) {
+    if (hour >= HOUR_COUNT) return ENGINE_INVALID_HOUR;
+
+    HourMarket& market = markets_[hour];
+    CriticalSectionGuard guard(&market.lock);
+    if (market.status == MARKET_CLOSED) return ENGINE_MARKET_CLOSED;
+
+    const OfferIndexEntry* entry = market.offerIndex.find(offerId);
+    if (!entry) return ENGINE_OFFER_NOT_FOUND;
+    if (entry->ownerTraderId != traderId) return ENGINE_UNAUTHORIZED;
+
+    OfferHeap& orderBook = entry->side == OFFER_BUY ? market.buyOrders : market.sellOrders;
+    return orderBook.removeAt(entry->heapIndex, removed) ? ENGINE_OK : ENGINE_OFFER_NOT_FOUND;
 }
 
 EngineResult MarketEngine::getSnapshot(unsigned int hour, MarketSnapshot* snapshot) const {
@@ -123,12 +150,44 @@ bool MarketEngine::getTransaction(unsigned int hour, size_t index, Transaction* 
     return true;
 }
 
-EngineResult MarketEngine::closeHour(unsigned int hour) {
+HourStatistics MarketEngine::calculateStatistics(const DynamicArray<Transaction>& transactions) {
+    HourStatistics statistics = {};
+    uint64_t weightedSum = 0; /* ne prekoracuje zbog MAX_PRICE_CENTS i MAX_QUANTITY_KWH */
+    for (size_t i = 0; i < transactions.size(); ++i) {
+        statistics.totalQuantity += transactions[i].quantity;
+        weightedSum += transactions[i].priceCents * transactions[i].quantity;
+    }
+    if (statistics.totalQuantity != 0) {
+        statistics.averagePriceCents =
+            (weightedSum + statistics.totalQuantity / 2) / statistics.totalQuantity;
+    }
+    return statistics;
+}
+
+EngineResult MarketEngine::closeHour(unsigned int hour, DynamicArray<Offer>* expired,
+    HourStatistics* statistics) {
     if (hour >= HOUR_COUNT) return ENGINE_INVALID_HOUR;
 
     HourMarket& market = markets_[hour];
     CriticalSectionGuard guard(&market.lock);
     if (market.status == MARKET_CLOSED) return ENGINE_MARKET_CLOSED;
     market.status = MARKET_CLOSED;
-    return ENGINE_OK;
+    if (statistics) *statistics = calculateStatistics(market.transactionLog);
+
+    EngineResult result = ENGINE_OK;
+    if (expired) {
+        const size_t count = market.buyOrders.size() + market.sellOrders.size();
+        if (expired->reserve(expired->size() + count)) {
+            for (size_t i = 0; i < market.buyOrders.size(); ++i) expired->append(*market.buyOrders.at(i));
+            for (size_t i = 0; i < market.sellOrders.size(); ++i) expired->append(*market.sellOrders.at(i));
+        }
+        else {
+            result = ENGINE_MEMORY_ERROR;
+        }
+    }
+
+    market.buyOrders.clear();
+    market.sellOrders.clear();
+    market.offerIndex.clear();
+    return result;
 }
