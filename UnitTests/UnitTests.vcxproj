@@ -154,6 +154,7 @@
     <ClCompile Include="MarketTests.cpp" />
     <ClCompile Include="NotifyRecorder.cpp" />
     <ClCompile Include="..\TraderClient\Evaluator.cpp" />
+    <ClCompile Include="FifoQueueTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestFramework.h" />
@@ -161,6 +162,7 @@
     <ClInclude Include="RingBufferTests.h" />
     <ClInclude Include="MarketTests.h" />
     <ClInclude Include="NotifyRecorder.h" />
+    <ClInclude Include="FifoQueueTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">

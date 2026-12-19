@@ -145,11 +145,13 @@
     <ClInclude Include="OfferHeap.h" />
     <ClInclude Include="RingBuffer.h" />
     <ClInclude Include="Types.h" />
+    <ClInclude Include="FifoQueue.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="RingBuffer.cpp" />
     <ClCompile Include="OfferHashTable.cpp" />
     <ClCompile Include="OfferHeap.cpp" />
+    <ClCompile Include="FifoQueue.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
