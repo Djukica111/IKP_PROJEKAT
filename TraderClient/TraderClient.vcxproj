@@ -150,10 +150,12 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Evaluator.cpp" />
     <ClCompile Include="ClientConnection.cpp" />
+    <ClCompile Include="ClientCommand.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Evaluator.h" />
     <ClInclude Include="ClientConnection.h" />
+    <ClInclude Include="ClientCommand.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">

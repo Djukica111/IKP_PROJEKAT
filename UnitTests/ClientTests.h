@@ -1,7 +1,7 @@
 #pragma once
 /*
  * ClientTests.h
- * Testovi veze klijenta sa serverom, preko loopback-a i jednostavnog testnog servera.
+ * Testovi klijenta: veza i zahtevi preko loopback-a sa jednostavnim testnim serverom, i komande.
  */
 
 /* Pokrece sve testove klijenta; rezultati idu u brojace iz TestFramework.h. */

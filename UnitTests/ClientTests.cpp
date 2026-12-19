@@ -2,6 +2,8 @@
 #include "TestFramework.h"
 #include "MessageIO.h"
 #include "Serialization.h"
+#include "Domain.h"
+#include "../TraderClient/ClientCommand.h"
 #include "../TraderClient/ClientConnection.h"
 
 static const unsigned short TEST_PORT = 27995;
@@ -74,13 +76,81 @@ static void testConnection(SOCKET listenSocket) {
     closeSocketSafe(&server);
 }
 
+static void testRequests(SOCKET listenSocket) {
+    ClientConnection client;
+    MsgHeader header = {};
+    uint8_t body[PROTOCOL_MAX_BODY_SIZE];
+    SubmitOfferMsg offer = {};
+    CancelOfferMsg cancel = {};
+    SOCKET server = connectPair(listenSocket, &client, 42);
+
+    const uint64_t before = Client_TimestampUs();
+    TEST_CHECK(Client_SubmitOffer(&client, SIDE_SELL, 23, 5025, 15500));
+    TEST_CHECK(recvMessage(server, &header, body) == NET_OK && header.msg_type == MSG_SUBMIT_OFFER);
+    TEST_CHECK(deserializeSubmitOffer(body, static_cast<int>(header.payload_length), &offer));
+    TEST_CHECK(offer.side == SIDE_SELL && offer.hour == 23 && offer.price_cents == 5025 && offer.qty_kwh == 15500);
+    TEST_CHECK(offer.client_ts_us >= before && offer.client_ts_us <= Client_TimestampUs());
+
+    TEST_CHECK(Client_CancelOffer(&client, 23, 987));
+    TEST_CHECK(recvMessage(server, &header, body) == NET_OK && header.msg_type == MSG_CANCEL_OFFER);
+    TEST_CHECK(deserializeCancelOffer(body, static_cast<int>(header.payload_length), &cancel));
+    TEST_CHECK(cancel.hour == 23 && cancel.offer_id == 987);
+
+    closeSocketSafe(&server);
+    Client_Disconnect(&client);
+    TEST_CHECK(!Client_CancelOffer(&client, 1, 1)); /* posle prekida slanje ne uspeva */
+
+    /* QPC je u mikrosekundama. */
+    const uint64_t start = Client_TimestampUs();
+    Sleep(50);
+    const uint64_t elapsed = Client_TimestampUs() - start;
+    TEST_CHECK(elapsed > 40000 && elapsed < 1000000);
+}
+
+static ClientCommand parse(const char* text) {
+    ClientCommand command;
+    ClientCommand_Parse(text, &command);
+    return command;
+}
+
+static void testCommands() {
+    ClientCommand c = parse("buy 13 50.25 15.5");
+    TEST_CHECK(c.type == CLIENT_SUBMIT && c.side == SIDE_BUY && c.hour == 13);
+    TEST_CHECK(c.priceCents == 5025 && c.qtyKwh == 15500 && c.error == 0);
+    c = parse("  SELL\t0  48   0,001 ");
+    TEST_CHECK(c.type == CLIENT_SUBMIT && c.side == SIDE_SELL && c.hour == 0);
+    TEST_CHECK(c.priceCents == 4800 && c.qtyKwh == 1);
+    c = parse("buy 1 10000 1000"); /* najvece dozvoljene vrednosti */
+    TEST_CHECK(c.type == CLIENT_SUBMIT && c.priceCents == MAX_PRICE_CENTS && c.qtyKwh == MAX_QUANTITY_KWH);
+    c = parse("cancel 7 18446744073709551615");
+    TEST_CHECK(c.type == CLIENT_CANCEL && c.hour == 7 && c.offerId == UINT64_MAX);
+    TEST_CHECK(parse("help").type == CLIENT_HELP && parse("exit").type == CLIENT_EXIT);
+
+    const char* invalid[] = {
+        "", "   ", "kupi 1 2 3", "buy", "buy 1 50", "buy 1 50 10 5", "buy 24 50 10", "buy -1 50 10",
+        "buy 1 0 10", "buy 1 50 0", "buy 1 50.255 10", "buy 1 50 1.0005", "buy 1 50. 10", "buy 1 .5 10",
+        "buy 1 5x 10", "buy 1 1.2.3 10", "buy 1 10000.01 10", "buy 1 50 1000.001",
+        "buy 1 99999999999999999999999 10", "cancel 1", "cancel 1 0", "cancel 1 abc",
+        "cancel 1 18446744073709551616", "exit 1"
+    };
+    for (int i = 0; i < static_cast<int>(sizeof(invalid) / sizeof(invalid[0])); ++i) {
+        c = parse(invalid[i]);
+        TEST_CHECK(c.type == CLIENT_INVALID && c.error != 0);
+    }
+}
+
 void runClientTests() {
     TEST_CHECK(initWinsock());
     SOCKET listenSocket = createListenSocket(TEST_PORT, 4);
     TEST_CHECK(listenSocket != INVALID_SOCKET);
     TEST_SECTION("Klijent: prijava, prijem i prekid veze");
     testConnection(listenSocket);
+    TEST_SECTION("Klijent: slanje i povlacenje ponude");
+    testRequests(listenSocket);
     closeSocketSafe(&listenSocket);
+
+    TEST_SECTION("Klijent: citanje komandi");
+    testCommands();
 
     ClientConnection client;
     TEST_CHECK(!Client_Connect(&client, "127.0.0.1", TEST_PORT, 1, recordMessage, 0)); /* server ne radi */

@@ -167,6 +167,7 @@
     <ClCompile Include="..\ExchangeServer\CommandReader.cpp" />
     <ClCompile Include="ClientTests.cpp" />
     <ClCompile Include="..\TraderClient\ClientConnection.cpp" />
+    <ClCompile Include="..\TraderClient\ClientCommand.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestFramework.h" />

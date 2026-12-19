@@ -50,3 +50,27 @@ void Client_Disconnect(ClientConnection* c) {
 bool Client_IsConnected(const ClientConnection* c) {
     return c->receiver && WaitForSingleObject(c->receiver, 0) == WAIT_TIMEOUT;
 }
+
+bool Client_SubmitOffer(ClientConnection* c, uint8_t side, uint8_t hour, uint64_t priceCents, uint64_t qtyKwh) {
+    const SubmitOfferMsg message = { side, hour, priceCents, qtyKwh, Client_TimestampUs() };
+    uint8_t body[BODY_SIZE_SUBMIT_OFFER];
+    const int length = serializeSubmitOffer(&message, body);
+    return sendMessage(c->sock, MSG_SUBMIT_OFFER, 0, body, static_cast<uint32_t>(length)) == NET_OK;
+}
+
+bool Client_CancelOffer(ClientConnection* c, uint8_t hour, uint64_t offerId) {
+    const CancelOfferMsg message = { hour, offerId };
+    uint8_t body[BODY_SIZE_CANCEL_OFFER];
+    const int length = serializeCancelOffer(&message, body);
+    return sendMessage(c->sock, MSG_CANCEL_OFFER, 0, body, static_cast<uint32_t>(length)) == NET_OK;
+}
+
+uint64_t Client_TimestampUs() {
+    LARGE_INTEGER counter, frequency;
+    QueryPerformanceCounter(&counter);
+    QueryPerformanceFrequency(&frequency);
+    const uint64_t ticks = static_cast<uint64_t>(counter.QuadPart);
+    const uint64_t perSecond = static_cast<uint64_t>(frequency.QuadPart);
+    /* Sekunde i ostatak odvojeno, da mnozenje sa milion ne prekoraci 64 bita. */
+    return ticks / perSecond * 1000000 + ticks % perSecond * 1000000 / perSecond;
+}
