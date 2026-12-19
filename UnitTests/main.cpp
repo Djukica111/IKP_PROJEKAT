@@ -19,6 +19,7 @@
 #include "TestFramework.h"
 #include "NetworkTests.h"
 #include "RingBufferTests.h"
+#include "FifoQueueTests.h"
 #include "MarketTests.h"
 
 /* Brojaci za TestFramework.h (mrezni testovi). */
@@ -330,6 +331,7 @@ int main() {
     /* Mrezna biblioteka, kruzni bafer (TestFramework.h brojaci) */
     runNetworkTests();
     runRingBufferTests();
+    runFifoQueueTests();
     runMarketTests();
 
     _CrtMemCheckpoint(&after);
@@ -337,7 +339,7 @@ int main() {
     if (leaked) _CrtMemDumpStatistics(&difference);
     TEST_SECTION("Curenje memorije (samo Debug)");
     TEST_CHECK(!leaked);
-    printf("Mreza, kruzni bafer i trziste - passed: %d, failed: %d\n",
+    printf("Mreza, redovi i trziste - passed: %d, failed: %d\n",
            g_testChecks - g_testFailures, g_testFailures);
 
     int failed = gFailed + g_testFailures;
