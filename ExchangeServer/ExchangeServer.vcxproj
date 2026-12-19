@@ -161,6 +161,7 @@
     <ClCompile Include="Acceptor.cpp" />
     <ClCompile Include="RequestHandler.cpp" />
     <ClCompile Include="Sender.cpp" />
+    <ClCompile Include="CommandReader.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Market.h" />
@@ -170,6 +171,7 @@
     <ClInclude Include="Acceptor.h" />
     <ClInclude Include="RequestHandler.h" />
     <ClInclude Include="Sender.h" />
+    <ClInclude Include="CommandReader.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">
