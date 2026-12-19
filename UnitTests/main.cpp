@@ -23,6 +23,7 @@
 #include "MarketTests.h"
 #include "SessionTests.h"
 #include "AcceptorTests.h"
+#include "RequestHandlerTests.h"
 
 /* Brojaci za TestFramework.h (mrezni testovi). */
 int g_testChecks = 0;
@@ -337,6 +338,7 @@ int main() {
     runMarketTests();
     runSessionTests();
     runAcceptorTests();
+    runRequestHandlerTests();
 
     _CrtMemCheckpoint(&after);
     const bool leaked = _CrtMemDifference(&difference, &before, &after) != 0;
