@@ -1,8 +1,10 @@
 #include "SenderTests.h"
 #include "TestFramework.h"
 #include "MessageIO.h"
+#include "RingBuffer.h"
 #include "Serialization.h"
 #include "../ExchangeServer/Acceptor.h"
+#include "../ExchangeServer/Market.h"
 #include "../ExchangeServer/Sender.h"
 #include "../ExchangeServer/ServerGlobals.h"
 #include "../ExchangeServer/Sessions.h"
@@ -108,9 +110,109 @@ static void testDelivery() {
     closeSocketSafe(&b);
 }
 
+/*
+ * Klijent koji ne cita puni TCP bafere, pa send staje. Posle SO_SNDTIMEO gubi vezu samo on,
+ * a ostali trgovci dobijaju sve poruke.
+ */
+static void testSlowClient() {
+    const int FLOOD = 200000; /* oko 4,6 MB, vise nego sto staje u TCP bafere */
+    NetworkServer server;
+    startServer(&server);
+    SOCKET slow = connectTrader(0, 1);
+    SOCKET fast = connectTrader(1, 2);
+    const int small = 4096;
+    setsockopt(slow, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&small), sizeof(small));
+
+    for (int i = 1; i <= FLOOD; ++i) queueMessage(1, i);
+    const ULONGLONG start = GetTickCount64();
+    bool ok = true;
+    ULONGLONG longest = 0;
+    for (uint64_t i = 1; GetTickCount64() - start < 2000 && ok; ++i) {
+        const ULONGLONG sent = GetTickCount64();
+        queueMessage(2, i);
+        ok = expectMessage(fast, i);
+        if (GetTickCount64() - sent > longest) longest = GetTickCount64() - sent;
+    }
+    TEST_CHECK(ok);
+    printf("   najduze cekanje brzog klijenta: %llu ms\n", longest);
+    TEST_CHECK(longest < 2 * CLIENT_SEND_TIMEOUT_MS);
+    TEST_CHECK(waitForSessions(1)); /* spor klijent je iskljucen */
+    uint32_t trader = 0;
+    TEST_CHECK(!Sessions_GetTrader(0, &trader) && Sessions_GetTrader(1, &trader) && trader == 2);
+
+    stopServer(&server);
+    closeSocketSafe(&slow);
+    closeSocketSafe(&fast);
+}
+
+/* Klijent nestaje dok mu server salje; trgovac posle toga moze ponovo da se prijavi. */
+static void testClientDisappears() {
+    NetworkServer server;
+    startServer(&server);
+    SOCKET gone = connectTrader(0, 1);
+    for (int i = 1; i <= 20000; ++i) queueMessage(1, i);
+    const linger reset = { 1, 0 };
+    setsockopt(gone, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&reset), sizeof(reset));
+    closesocket(gone);
+    TEST_CHECK(waitForSessions(0));
+    queueMessage(1, 1); /* trgovac nije povezan: preskace se */
+
+    SOCKET sock = connectToServer("127.0.0.1", TEST_PORT);
+    setRecvTimeout(sock, 3000);
+    TEST_CHECK(waitForSessions(1));
+    int session = 0;
+    SOCKET ignored;
+    while (session < MAX_SESSIONS && !Sessions_GetSocket(session, &ignored)) ++session;
+    TEST_CHECK(Sessions_Login(session, 1) == ERR_NONE);
+    queueMessage(1, 42);
+    TEST_CHECK(expectMessage(sock, 42)); /* stare poruke su obrisane */
+    stopServer(&server);
+    closeSocketSafe(&sock);
+}
+
+/* Sve vrste niti servera se zavrsavaju same, i dok Sender stoji na sporom klijentu. */
+static void testShutdownUnderLoad() {
+    DWORD handlesBefore = 0;
+    for (int round = 0; round < 3; ++round) {
+        NetworkServer server;
+        RingBuffer requests;
+        const MarketConfig config = { 3600000, 3600000 };
+        startServer(&server);
+        TEST_CHECK(Market_InitAll(&config));
+        TEST_CHECK(RingBuffer_Init(&requests, 16, g_shutdownEvent));
+        HANDLE threads[3] = {
+            CreateThread(0, 0, WorkerThread, &requests, 0, 0),
+            CreateThread(0, 0, WorkerThread, &requests, 0, 0),
+            CreateThread(0, 0, MarketCloserThread, 0, 0, 0)
+        };
+        SOCKET client = connectTrader(0, 1);
+        for (int i = 1; i <= 100000; ++i) queueMessage(1, i); /* klijent nista ne cita */
+
+        SetEvent(g_shutdownEvent);
+        TEST_CHECK(WaitForMultipleObjects(3, threads, TRUE, 2000) == WAIT_OBJECT_0);
+        for (int i = 0; i < 3; ++i) CloseHandle(threads[i]);
+        RingBuffer_Destroy(&requests);
+        Market_DestroyAll();
+        stopServer(&server);
+        closeSocketSafe(&client);
+
+        /* Prva runda zagreva WinSock; posle nje broj handle-ova ne sme da raste. */
+        DWORD handles = 0;
+        TEST_CHECK(GetProcessHandleCount(GetCurrentProcess(), &handles));
+        if (round == 0) handlesBefore = handles;
+        else TEST_CHECK(handles <= handlesBefore);
+    }
+}
+
 void runSenderTests() {
     TEST_CHECK(initWinsock());
     TEST_SECTION("Sender: isporuka, redosled i slanje svima");
     testDelivery();
+    TEST_SECTION("Sender: spor klijent ne zaustavlja ostale");
+    testSlowClient();
+    TEST_SECTION("Sender: klijent nestaje tokom slanja");
+    testClientDisappears();
+    TEST_SECTION("Uredno gasenje: sve niti, bez curenja handle-ova");
+    testShutdownUnderLoad();
     cleanupWinsock();
 }
