@@ -6,6 +6,7 @@
   <Project Path="CommonDataStructures/CommonDataStructures.vcxproj" />
   <Project Path="CommonNetwork/CommonNetwork.vcxproj" />
   <Project Path="ExchangeServer/ExchangeServer.vcxproj" />
+  <Project Path="IntegrationTests/IntegrationTests.vcxproj" />
   <Project Path="TraderClient/TraderClient.vcxproj" />
   <Project Path="UnitTests/UnitTests.vcxproj" />
 </Solution>
