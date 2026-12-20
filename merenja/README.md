@@ -22,7 +22,35 @@ Svi uzorci, po jedan u sekundi, su u `rezultati/perfmon.csv`.
 - Processor(_Total) i Context Switches/sec obuhvataju i klijente i ostale programe na racunaru.
 - Server pravi 8 niti: glavnu, 4 radne, Market Closer, Sender i Acceptor. Ostale pravi Windows.
 - Network Interface Bytes Total/sec ne broji lokalni saobracaj preko 127.0.0.1. Vrednosti u CSV fajlu
-  zato nisu saobracaj berze. Za taj brojac klijenti moraju da rade na drugom racunaru.
+  zato nisu saobracaj berze. Mrezni protok je izmeren posebno, sa klijentima na drugom racunaru.
+
+## Mrezni protok izmedju dva racunara
+
+    powershell -ExecutionPolicy Bypass -File merenja\mreza.ps1
+
+Kada server krene, na drugom racunaru se pokrece
+`TraderClient.exe load 50 10000 10 <adresa servera> 27020`. Racunari su bili u istoj Wi-Fi mrezi.
+Svi uzorci su u `rezultati/mreza.csv`. Za razliku od Stress testa 2, sati se ovde zatvaraju posle
+slanja, a ne tokom njega.
+
+| Brojac (Wi-Fi kartica servera) | Mirovanje | Prosek tokom slanja | Max |
+| --- | --- | --- | --- |
+| Network Interface Bytes Received/sec | 2,7 KB/s | 116,7 KB/s | 124,3 KB/s |
+| Network Interface Bytes Sent/sec | 5,5 KB/s | 188,4 KB/s | 206,9 KB/s |
+| Network Interface Bytes Total/sec | 8,2 KB/s | 305,1 KB/s | 327,6 KB/s |
+
+Klijenti: 10.000 od 10.000 ponuda prihvaceno, 0 zahteva bez odgovora, 0 prekinutih veza.
+
+| Latencija preko Wi-Fi mreze | Min | Prosek | P95 | Max |
+| --- | --- | --- | --- | --- |
+| OFFER_ACK | 4,7 ms | 24,8 ms | 56,3 ms | 329,5 ms |
+| TRADE_EXEC | 4,9 ms | 25,4 ms | 58,7 ms | 329,5 ms |
+
+- 1 KB je 1.000 bajtova. Mirovanje je protok ostalih programa pre slanja, oko 3 % izmerenog.
+- Same poruke protokola cine oko 143 KB/s. Ostatak su uglavnom TCP/IP i Ethernet zaglavlja i TCP
+  potvrde, jer je `TCP_NODELAY` ukljucen, pa male poruke cesto idu u zasebnim paketima.
+- Protok je oko 2,4 Mbit/s, sto je oko 1,4 % brzine Wi-Fi veze servera (180 Mbit/s).
+- Na istom racunaru P95 je ispod 2,5 ms, pa vecinu latencije ovde unosi Wi-Fi mreza.
 
 ## Memorija i handle-ovi (UMDH)
 
