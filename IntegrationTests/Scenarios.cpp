@@ -48,3 +48,89 @@ void runConnectionTests() {
     }
     else TestServer_Stop(&server);
 }
+
+/* Ceka n-tu transakciju trgovca i proverava sva polja koja klijent dobija. Vraca tx_id. */
+static uint64_t checkTrade(TestTrader* trader, int n, uint64_t offerId, uint8_t side, uint8_t hour,
+                           uint64_t price, uint64_t qty, uint64_t remaining, bool taker) {
+    TraderMessage m = {};
+    TEST_CHECK(Trader_Wait(trader, MSG_TRADE_EXEC, n, &m));
+    TEST_CHECK(m.trade.offer_id == offerId && m.trade.side == side && m.trade.hour == hour);
+    TEST_CHECK(m.trade.exec_price_cents == price && m.trade.exec_qty_kwh == qty);
+    TEST_CHECK(m.trade.remaining_qty_kwh == remaining && m.isTaker == taker);
+
+    /* client_ts_us u transakciji je isti kao u potvrdi te ponude. */
+    TraderMessage ack = {};
+    bool found = false;
+    for (int i = 0; i < Trader_Count(trader, MSG_OFFER_ACK) && !found; ++i) {
+        found = Trader_Wait(trader, MSG_OFFER_ACK, i, &ack) && ack.ack.offer_id == offerId &&
+            ack.ack.status == OFFER_STATUS_ACTIVE;
+    }
+    TEST_CHECK(found && m.trade.client_ts_us != 0 && m.trade.client_ts_us == ack.ack.client_ts_us);
+    return m.trade.tx_id;
+}
+
+/* BUY 10 MWh @ 50 i SELL 10 MWh @ 50: jedna transakcija, obe knjige prazne. */
+static void scenario1() {
+    const uint8_t hour = 1;
+    const uint64_t buy = Trader_Submit(&g_a, SIDE_BUY, hour, 5000, 10000);
+    const uint64_t sell = Trader_Submit(&g_b, SIDE_SELL, hour, 5000, 10000);
+    TEST_CHECK(buy != 0 && sell > buy);
+    const uint64_t txA = checkTrade(&g_a, 0, buy, SIDE_BUY, hour, 5000, 10000, 0, false);
+    const uint64_t txB = checkTrade(&g_b, 0, sell, SIDE_SELL, hour, 5000, 10000, 0, true);
+    TEST_CHECK(txA == txB && txA != 0);
+    TEST_CHECK(Trader_Cancel(&g_a, hour, buy) == ERR_OFFER_NOT_FOUND); /* ispunjene su uklonjene */
+    TEST_CHECK(Trader_Cancel(&g_b, hour, sell) == ERR_OFFER_NOT_FOUND);
+}
+
+/* SELL 15 MWh @ 48 ceka, BUY 10 MWh @ 52: cena maker-a, ostaje 5 MWh. Zatim povlacenje ostatka. */
+static void scenarios2And4() {
+    const uint8_t hour = 2;
+    const uint64_t sell = Trader_Submit(&g_a, SIDE_SELL, hour, 4800, 15000);
+    const uint64_t buy = Trader_Submit(&g_b, SIDE_BUY, hour, 5200, 10000);
+    checkTrade(&g_a, 1, sell, SIDE_SELL, hour, 4800, 10000, 5000, false);
+    checkTrade(&g_b, 1, buy, SIDE_BUY, hour, 4800, 10000, 0, true);
+
+    TEST_CHECK(Trader_Cancel(&g_b, hour, sell) == ERR_UNAUTHORIZED_CANCEL);
+    TEST_CHECK(Trader_Cancel(&g_a, hour, sell) == ERR_NONE);
+    TEST_CHECK(Trader_Cancel(&g_a, hour, sell) == ERR_OFFER_NOT_FOUND);
+
+    /* Povucena ponuda se vise ne uparuje. */
+    const uint64_t late = Trader_Submit(&g_b, SIDE_BUY, hour, 5200, 1000);
+    TEST_CHECK(late != 0 && Trader_Cancel(&g_b, hour, late) == ERR_NONE);
+}
+
+/* BUY 30 MWh prolazi kroz tri SELL ponude, od najjeftinije ka najskupljoj. */
+static void scenario3() {
+    const uint8_t hour = 3;
+    const int before = Trader_Count(&g_c, MSG_TRADE_EXEC);
+    const uint64_t dear = Trader_Submit(&g_a, SIDE_SELL, hour, 5100, 10000);
+    const uint64_t cheap = Trader_Submit(&g_b, SIDE_SELL, hour, 4900, 10000);
+    const uint64_t middle = Trader_Submit(&g_a, SIDE_SELL, hour, 5000, 10000);
+    const uint64_t buy = Trader_Submit(&g_c, SIDE_BUY, hour, 5500, 30000);
+    checkTrade(&g_c, before, buy, SIDE_BUY, hour, 4900, 10000, 20000, true);
+    checkTrade(&g_c, before + 1, buy, SIDE_BUY, hour, 5000, 10000, 10000, true);
+    checkTrade(&g_c, before + 2, buy, SIDE_BUY, hour, 5100, 10000, 0, true);
+    checkTrade(&g_b, 2, cheap, SIDE_SELL, hour, 4900, 10000, 0, false);
+    checkTrade(&g_a, 2, middle, SIDE_SELL, hour, 5000, 10000, 0, false);
+    checkTrade(&g_a, 3, dear, SIDE_SELL, hour, 5100, 10000, 0, false);
+}
+
+void runTradingScenarios() {
+    TestServer server;
+    const bool started = TestServer_Start(&server, TEST_PORT, NEVER, NEVER);
+    TEST_CHECK(started);
+    if (!started) return;
+    if (connectAll()) {
+        TEST_SECTION("Mreza: scenario 1, tacno poklapanje");
+        scenario1();
+        TEST_SECTION("Mreza: scenariji 2 i 4, delimicno ispunjenje i povlacenje");
+        scenarios2And4();
+        TEST_SECTION("Mreza: scenario 3, visestruko uparivanje");
+        scenario3();
+        /* Svako dobija samo svoje poruke, i nijednu viska. */
+        TEST_CHECK(Trader_Count(&g_a, MSG_TRADE_EXEC) == 4 && Trader_Count(&g_b, MSG_TRADE_EXEC) == 3);
+        TEST_CHECK(Trader_Count(&g_c, MSG_TRADE_EXEC) == 3 && Trader_Count(&g_c, 0) == 4);
+        disconnectAll();
+    }
+    TEST_CHECK(TestServer_Stop(&server));
+}
