@@ -12,12 +12,12 @@ Svi uzorci, po jedan u sekundi, su u `rezultati/perfmon.csv`.
 
 | Brojac | Prosek tokom slanja | Prosek celog snimka | Max |
 | --- | --- | --- | --- |
-| Processor(_Total) % Processor Time | 8,2 % | 6,3 % | 24,6 % |
-| Process(ExchangeServer) % Processor Time (100 % = jedno jezgro) | 6,5 % | 1,7 % | 21,5 % |
-| Process(ExchangeServer) Private Bytes | 2,3 MB | 2,7 MB | 3,1 MB |
+| Processor(_Total) % Processor Time | 6,6 % | 6,1 % | 14,9 % |
+| Process(ExchangeServer) % Processor Time (100 % = jedno jezgro) | 6,5 % | 1,8 % | 27,1 % |
+| Process(ExchangeServer) Private Bytes | 2,3 MB | 2,8 MB | 3,2 MB |
 | Process(ExchangeServer) Thread Count | 11 | 10,2 | 11 |
-| Process(ExchangeServer) Handle Count | 141 | 141 | 141 |
-| System Context Switches/sec | 12.000 | 9.171 | 30.968 |
+| Process(ExchangeServer) Handle Count | 140 | 140 | 140 |
+| System Context Switches/sec | 11.665 | 8.640 | 19.424 |
 
 - Processor(_Total) i Context Switches/sec obuhvataju i klijente i ostale programe na racunaru.
 - Server pravi 8 niti: glavnu, 4 radne, Market Closer, Sender i Acceptor. Ostale pravi Windows.
