@@ -151,11 +151,14 @@
     <ClCompile Include="..\TraderClient\LoadGenerator.cpp" />
     <ClCompile Include="..\TraderClient\LatencyStats.cpp" />
     <ClCompile Include="..\TraderClient\MessageFormat.cpp" />
+    <ClCompile Include="StressTests.cpp" />
+    <ClCompile Include="..\TraderClient\Evaluator.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Scenarios.h" />
     <ClInclude Include="TestServer.h" />
     <ClInclude Include="TestTrader.h" />
+    <ClInclude Include="StressTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">

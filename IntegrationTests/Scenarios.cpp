@@ -218,7 +218,7 @@ void runDisconnectScenario() {
 
 void runLoadGeneratorTests() {
     TEST_SECTION("Mreza: generator opterecenja");
-    LoadConfig config = { "127.0.0.1", TEST_PORT, 7, 900, 10, 0, 1 };
+    LoadConfig config = { "127.0.0.1", TEST_PORT, 7, 900, 10, 0, 1, 0 };
     LoadGenerator load;
     LoadResult result;
     TEST_CHECK(!Load_Start(&load, &config)); /* server ne radi */

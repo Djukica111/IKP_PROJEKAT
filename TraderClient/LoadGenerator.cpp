@@ -26,6 +26,7 @@ static void onMessage(const MsgHeader* header, const uint8_t* body, void* contex
     LoadTrader* t = static_cast<LoadTrader*>(context);
     const int length = static_cast<int>(header->payload_length);
     Latency_OnMessage(&t->ackLatency, &t->tradeLatency, header, body, nowUs);
+    InterlockedIncrement(&t->messages);
 
     if (header->msg_type == MSG_OFFER_ACK) {
         OfferAckMsg m;
@@ -40,7 +41,18 @@ static void onMessage(const MsgHeader* header, const uint8_t* body, void* contex
         else ++t->cancelled;
         InterlockedIncrement(&t->replies);
     }
-    else if (header->msg_type == MSG_TRADE_EXEC) ++t->trades;
+    else if (header->msg_type == MSG_TRADE_EXEC) {
+        TradeExecMsg m;
+        if (!deserializeTradeExec(body, length, &m)) return;
+        ++t->trades;
+        if (t->config->evaluator) Evaluator_OnTradeExec(t->config->evaluator, &m);
+    }
+    else if (header->msg_type == MSG_HOUR_RESULT) {
+        HourResultMsg m;
+        if (!deserializeHourResult(body, length, &m)) return;
+        if (t->config->evaluator) Evaluator_OnHourResult(t->config->evaluator, &m);
+        InterlockedIncrement(&t->hourResults);
+    }
     else if (header->msg_type == MSG_ERROR) {
         ErrorMsg m;
         if (!deserializeError(body, length, &m)) return;
@@ -160,6 +172,34 @@ void Load_Send(LoadGenerator* load) {
         t->sender = 0;
     }
     load->sendMs = static_cast<unsigned int>(GetTickCount64() - start);
+}
+
+bool Load_WaitAllHours(LoadGenerator* load, unsigned int timeoutMs) {
+    const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    for (int i = 0; i < load->connected; ++i) {
+        while (load->traders[i].hourResults < PROTOCOL_HOURS_PER_DAY) {
+            if (GetTickCount64() >= deadline) return false;
+            Sleep(10);
+        }
+    }
+    return true;
+}
+
+bool Load_WaitQuiet(LoadGenerator* load, unsigned int quietMs, unsigned int timeoutMs) {
+    const ULONGLONG start = GetTickCount64();
+    ULONGLONG lastChange = start;
+    LONGLONG previous = -1;
+    while (GetTickCount64() - start < timeoutMs) {
+        LONGLONG total = 0;
+        for (int i = 0; i < load->connected; ++i) total += load->traders[i].messages;
+        if (total != previous) {
+            previous = total;
+            lastChange = GetTickCount64();
+        }
+        else if (GetTickCount64() - lastChange >= quietMs) return true;
+        Sleep(10);
+    }
+    return false;
 }
 
 void Load_Finish(LoadGenerator* load, LoadResult* result) {

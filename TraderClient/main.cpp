@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
     int exitCode;
     if (loadMode) {
         const LoadConfig config = { ip, static_cast<unsigned short>(port), static_cast<int>(traders),
-            static_cast<int>(offers), LOAD_CANCEL_PERCENT, duration * 1000, 1 };
+            static_cast<int>(offers), LOAD_CANCEL_PERCENT, duration * 1000, 1, 0 };
         exitCode = runLoad(&config);
     }
     else exitCode = runTrader(ip, port, traderId);
