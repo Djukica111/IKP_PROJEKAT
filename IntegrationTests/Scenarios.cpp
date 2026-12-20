@@ -134,3 +134,83 @@ void runTradingScenarios() {
     }
     TEST_CHECK(TestServer_Stop(&server));
 }
+
+/* Svi povezani trgovci dobijaju isti n-ti HOUR_RESULT. */
+static void checkHourResult(int n, uint8_t hour, uint64_t quantity, uint64_t price) {
+    TestTrader* traders[3] = { &g_a, &g_b, &g_c };
+    for (int i = 0; i < 3; ++i) {
+        TraderMessage m = {};
+        TEST_CHECK(Trader_Wait(traders[i], MSG_HOUR_RESULT, n, &m, 6000));
+        TEST_CHECK(m.result.hour == hour && m.result.total_qty_kwh == quantity && m.result.avg_price_cents == price);
+    }
+}
+
+void runCloseScenario() {
+    TEST_SECTION("Mreza: scenario 5, zatvaranje sata sa deltaT = 3 s");
+    TestServer server;
+    const bool started = TestServer_Start(&server, TEST_PORT, 3, 3);
+    TEST_CHECK(started);
+    if (!started) return;
+    if (connectAll()) {
+        /* Sat 0: 3 @ 5000 i 2 @ 5001, prosek 5000,4 se zaokruzuje na 5000; ostaje 4 kWh. */
+        TEST_CHECK(Trader_Submit(&g_a, SIDE_SELL, 0, 5000, 3) != 0);
+        TEST_CHECK(Trader_Submit(&g_a, SIDE_SELL, 0, 5001, 2) != 0);
+        const uint64_t buy = Trader_Submit(&g_b, SIDE_BUY, 0, 5100, 9);
+        /* Sat 1: 1 @ 5000 i 1 @ 5001, prosek 5000,5 se zaokruzuje na 5001. */
+        TEST_CHECK(Trader_Submit(&g_a, SIDE_SELL, 1, 5000, 1) != 0);
+        TEST_CHECK(Trader_Submit(&g_a, SIDE_SELL, 1, 5001, 1) != 0);
+        TEST_CHECK(Trader_Submit(&g_b, SIDE_BUY, 1, 5001, 2) != 0);
+
+        checkHourResult(0, 0, 5, 5000);
+        const ULONGLONG firstClosed = GetTickCount64();
+        TraderMessage m = {};
+        TEST_CHECK(Trader_Wait(&g_b, MSG_OFFER_EXPIRED, 0, &m));
+        TEST_CHECK(m.expired.offer_id == buy && m.expired.hour == 0 && m.expired.unfulfilled_qty_kwh == 4);
+
+        /* Zakasneli zahtevi za zatvoren sat. */
+        TEST_CHECK(Trader_Submit(&g_a, SIDE_SELL, 0, 5000, 1) == 0);
+        TEST_CHECK(Trader_Wait(&g_a, MSG_ERROR, 0, &m) && m.error.error_code == ERR_MARKET_CLOSED);
+        TEST_CHECK(m.error.ref_id != 0); /* client_ts_us odbijene ponude */
+        TEST_CHECK(Trader_Cancel(&g_b, 0, buy) == ERR_MARKET_CLOSED);
+
+        checkHourResult(1, 1, 2, 5001);
+        const ULONGLONG interval = GetTickCount64() - firstClosed;
+        TEST_CHECK(interval > 2500 && interval < 3500);
+        checkHourResult(2, 2, 0, 0); /* sat bez transakcija */
+        TEST_CHECK(Trader_Count(&g_a, MSG_OFFER_EXPIRED) == 0 && Trader_Count(&g_b, MSG_OFFER_EXPIRED) == 1);
+        disconnectAll();
+    }
+    TEST_CHECK(TestServer_Stop(&server));
+}
+
+void runDisconnectScenario() {
+    TEST_SECTION("Mreza: prekid veze, ponude ostaju i ponovna prijava");
+    const uint8_t hour = 4;
+    TestServer server;
+    const bool started = TestServer_Start(&server, TEST_PORT, NEVER, NEVER);
+    TEST_CHECK(started);
+    if (!started) return;
+    if (connectAll()) {
+        const uint64_t sell = Trader_Submit(&g_a, SIDE_SELL, hour, 4800, 10000);
+
+        /* Klijent "puca": veza se prekida bez urednog zatvaranja (RST). */
+        const linger reset = { 1, 0 };
+        setsockopt(g_a.connection.sock, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&reset), sizeof(reset));
+        closesocket(g_a.connection.sock);
+        g_a.connection.sock = INVALID_SOCKET;
+        Trader_Disconnect(&g_a);
+        Sleep(200); /* server primecuje prekid */
+
+        /* Ponuda odsutnog trgovca se i dalje uparuje. */
+        const uint64_t buy = Trader_Submit(&g_b, SIDE_BUY, hour, 4800, 4000);
+        checkTrade(&g_b, 0, buy, SIDE_BUY, hour, 4800, 4000, 0, true);
+
+        /* Posle ponovne prijave trgovac i dalje upravlja svojom ponudom, bez starih obavestenja. */
+        TEST_CHECK(Trader_Connect(&g_a, TEST_PORT, 1));
+        TEST_CHECK(Trader_Cancel(&g_c, hour, sell) == ERR_UNAUTHORIZED_CANCEL);
+        TEST_CHECK(Trader_Cancel(&g_a, hour, sell) == ERR_NONE);
+        TEST_CHECK(Trader_Count(&g_a, 0) == 1);
+        disconnectAll();
+    }
+    TEST_CHECK(TestServer_Stop(&server));
+}
