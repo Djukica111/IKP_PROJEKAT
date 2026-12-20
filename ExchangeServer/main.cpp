@@ -7,6 +7,8 @@
  *   T_close_0_s  posle koliko sekundi se zatvara sat 0 (podrazumevano 3600)
  *   deltaT_s     razmak izmedju zatvaranja uzastopnih sati (podrazumevano 3600)
  * Server se zaustavlja komandom "exit" ili sa Ctrl+C.
+ * Kada postoji promenljiva okruzenja IKP_UMDH_PAUZA, server ceka Enter pre pravljenja i posle
+ * oslobadjanja svih resursa, da bi se u tim trenucima snimila memorija (merenja/memorija.ps1).
  */
 #include "Network.h"
 #include "Acceptor.h"
@@ -83,6 +85,15 @@ static void waitForShutdownRequest() {
     }
 }
 
+/* Ceka Enter ako je ukljucen rezim merenja; inace ne radi nista. */
+static void measurementPause(const char* name) {
+    if (GetEnvironmentVariableA("IKP_UMDH_PAUZA", 0, 0) == 0) return;
+    printf("PAUZA %s\n", name);
+    fflush(stdout);
+    int c;
+    do { c = getchar(); } while (c != '\n' && c != EOF);
+}
+
 /* Pokrece niti, ceka komandu za zaustavljanje i ceka da se sve niti zavrse. */
 static bool runThreads(const ServerConfig* config, RingBuffer* requests, AcceptorArgs* acceptor) {
     HANDLE threads[MAX_WORKERS + 3]; /* i Market Closer, Sender i Acceptor */
@@ -112,6 +123,7 @@ static bool runThreads(const ServerConfig* config, RingBuffer* requests, Accepto
     if (started) {
         printf("Server slusa na portu %u, radnih niti: %d. Za zaustavljanje: exit ili Ctrl+C\n",
                config->port, config->workerCount);
+        fflush(stdout);
         waitForShutdownRequest();
         printf("Zaustavljanje servera...\n");
     }
@@ -136,6 +148,7 @@ int main(int argc, char** argv) {
      * Redosled gasenja (2.8): niti su vec zavrsene, pa soketi, knjige ponuda, kruzni bafer i dogadjaj.
      * Svaki resurs se oslobadja samo ako je uspesno napravljen.
      */
+    measurementPause("pre");
     bool ok = false;
     RingBuffer requests = {};
     AcceptorArgs acceptor = { INVALID_SOCKET, RequestHandler_Process, &requests };
@@ -158,6 +171,7 @@ int main(int argc, char** argv) {
         SetConsoleCtrlHandler(consoleHandler, FALSE);
         CloseHandle(g_shutdownEvent);
     }
+    measurementPause("posle");
     cleanupWinsock();
     printf(ok ? "Server je uredno zaustavljen\n" : "Server nije pokrenut\n");
     return ok ? 0 : 1;
