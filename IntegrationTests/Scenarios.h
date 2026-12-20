@@ -15,3 +15,6 @@ void runCloseScenario();
 
 /* Nagli prekid veze: ponude ostaju u knjizi, a trgovac moze ponovo da se prijavi. */
 void runDisconnectScenario();
+
+/* Generator opterecenja: odgovor na svaki zahtev, udeo povlacenja, trajanje i prekid servera. */
+void runLoadGeneratorTests();
