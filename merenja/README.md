@@ -4,6 +4,25 @@
 Release x64, server i klijenti na istom racunaru: AMD Ryzen 5 5600H (12 logickih procesora), Windows 11.
 Pre merenja treba izgraditi ceo projekat u Release x64.
 
+## Odbijeni zahtevi
+
+Prvi sati se zatvaraju dok ponude jos stizu, pa server deo zahteva odbija porukom ERROR_MSG sa kodom
+MARKET_CLOSED i identifikatorom odbijenog zahteva. `IntegrationTests.exe stress` ispisuje ove brojeve.
+
+| Zahtevi u Stress testu 2 | Broj |
+| --- | --- |
+| Prihvacene ponude | 9.033 |
+| Uspesno povucene ponude | 315 |
+| Odbijeni jer je sat zatvoren (967 ponuda i 62 povlacenja) | 1.029 |
+| Povlacenja vec ispunjenih ponuda | 723 |
+| **Ukupno, isto koliko je poslato** | **11.100** |
+
+- Test automatski proverava da je ovaj zbir jednak broju poslatih zahteva, pa nijedan zahtev nije
+  izgubljen ni obradjen dva puta.
+- Odbijena ponuda ne ulazi u knjigu i ne moze da napravi transakciju. Da je napravi, kupljena i
+  prodata kolicina ne bi bile jednake objavljenoj u HOUR_RESULT, a evaluator to proverava za svih
+  24 sata. Scenario 5 proverava isti slucaj pojedinacno.
+
 ## Sistemske metrike
 
     powershell -ExecutionPolicy Bypass -File merenja\perfmon.ps1
