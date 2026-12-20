@@ -117,9 +117,11 @@ static int runTrader(const char* ip, unsigned long port, unsigned long traderId)
         if (Client_IsConnected(&connection)) exitCode = 0;
         else printf("Veza sa serverom je prekinuta\n");
         Client_Disconnect(&connection);
-        SetConsoleCtrlHandler(consoleHandler, FALSE);
     }
-    if (g_stopEvent) CloseHandle(g_stopEvent);
+    /* consoleHandler se ne uklanja: pri zatvaranju prozora on ceka kraj main-a, a uklanjanje bi cekalo njega. */
+    const HANDLE stopEvent = g_stopEvent;
+    g_stopEvent = 0;
+    if (stopEvent) CloseHandle(stopEvent);
     return exitCode;
 }
 

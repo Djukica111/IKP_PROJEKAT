@@ -168,8 +168,13 @@ int main(int argc, char** argv) {
             }
             RingBuffer_Destroy(&requests);
         }
-        SetConsoleCtrlHandler(consoleHandler, FALSE);
-        CloseHandle(g_shutdownEvent);
+        /*
+         * consoleHandler se ne uklanja: pri zatvaranju prozora on jos ceka kraj main-a, a uklanjanje bi
+         * cekalo njega. Posle ovoga SetEvent u njemu dobija 0 i ne radi nista.
+         */
+        const HANDLE shutdownEvent = g_shutdownEvent;
+        g_shutdownEvent = 0;
+        CloseHandle(shutdownEvent);
     }
     measurementPause("posle");
     cleanupWinsock();
