@@ -169,6 +169,8 @@
     <ClCompile Include="..\TraderClient\ClientConnection.cpp" />
     <ClCompile Include="..\TraderClient\ClientCommand.cpp" />
     <ClCompile Include="..\TraderClient\MessageFormat.cpp" />
+    <ClCompile Include="LatencyTests.cpp" />
+    <ClCompile Include="..\TraderClient\LatencyStats.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestFramework.h" />
@@ -183,6 +185,7 @@
     <ClInclude Include="SenderTests.h" />
     <ClInclude Include="CommandReaderTests.h" />
     <ClInclude Include="ClientTests.h" />
+    <ClInclude Include="LatencyTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">

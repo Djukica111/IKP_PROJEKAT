@@ -153,12 +153,14 @@
     <ClCompile Include="ClientCommand.cpp" />
     <ClCompile Include="MessageFormat.cpp" />
     <ClCompile Include="..\ExchangeServer\CommandReader.cpp" />
+    <ClCompile Include="LatencyStats.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Evaluator.h" />
     <ClInclude Include="ClientConnection.h" />
     <ClInclude Include="ClientCommand.h" />
     <ClInclude Include="MessageFormat.h" />
+    <ClInclude Include="LatencyStats.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">
