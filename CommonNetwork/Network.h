@@ -12,6 +12,10 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
+/* Keep-alive za veze klijenta i servera: nestala druga strana se primeti za oko 15 s. */
+#define KEEP_ALIVE_IDLE_MS 5000
+#define KEEP_ALIVE_INTERVAL_MS 1000
+
 /* Rezultat operacija sendAll / recvAll. */
 enum NetResult {
     NET_OK      = 0,  /* svi bajtovi su preneti */
@@ -80,6 +84,15 @@ bool setRecvTimeout(SOCKET sock, DWORD timeoutMs);
  * Parametar: sock - soket. Povratna vrednost: true ako je opcija postavljena.
  */
 bool setNoDelay(SOCKET sock);
+
+/*
+ * Ukljucuje TCP keep-alive: posle idleMs bez saobracaja proverava se da li druga strana postoji.
+ * Bez toga se nestanak mreze ili struje kod druge strane ne primecuje dok joj se nesto ne posalje.
+ * Parametri: sock - soket; idleMs - trajanje mirovanja pre provere; intervalMs - razmak provera.
+ * Windows prekida vezu posle 10 neuspelih provera, pa recv tada vraca gresku.
+ * Povratna vrednost: true ako je opcija postavljena.
+ */
+bool setKeepAlive(SOCKET sock, DWORD idleMs, DWORD intervalMs);
 
 /*
  * Bezbedno zatvara soket: shutdown(SD_BOTH) pa closesocket, i postavlja ga na INVALID_SOCKET.

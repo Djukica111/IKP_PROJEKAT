@@ -1,4 +1,5 @@
 #include "Network.h"
+#include <mstcpip.h>
 
 /* Pretvara WinSock gresku poslednje operacije u NetResult. */
 static NetResult lastErrorToResult() {
@@ -101,6 +102,12 @@ bool setRecvTimeout(SOCKET sock, DWORD timeoutMs) {
 bool setNoDelay(SOCKET sock) {
     BOOL on = TRUE;
     return setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, (const char*)&on, sizeof(on)) == 0;
+}
+
+bool setKeepAlive(SOCKET sock, DWORD idleMs, DWORD intervalMs) {
+    tcp_keepalive options = { 1, idleMs, intervalMs };
+    DWORD returned = 0;
+    return WSAIoctl(sock, SIO_KEEPALIVE_VALS, &options, sizeof(options), NULL, 0, &returned, NULL, NULL) == 0;
 }
 
 void closeSocketSafe(SOCKET* sock) {

@@ -29,7 +29,8 @@ static void acceptClient(SOCKET listenSocket, ReceiveBuffer* buffers) {
 
     /* Prihvacen soket nasledjuje neblokirajuci rezim, a SO_SNDTIMEO vazi samo za blokirajuci. */
     const bool ready = setNonBlocking(client, false) &&
-        setSendTimeout(client, CLIENT_SEND_TIMEOUT_MS) && setNoDelay(client);
+        setSendTimeout(client, CLIENT_SEND_TIMEOUT_MS) && setNoDelay(client) &&
+        setKeepAlive(client, KEEP_ALIVE_IDLE_MS, KEEP_ALIVE_INTERVAL_MS);
     const int index = ready ? Sessions_Add(client) : -1;
     if (index < 0) {
         closeSocketSafe(&client);

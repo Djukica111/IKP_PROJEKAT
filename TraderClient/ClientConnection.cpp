@@ -21,6 +21,7 @@ bool Client_Connect(ClientConnection* c, const char* ip, unsigned short port, ui
     c->sock = connectToServer(ip, port);
     if (c->sock == INVALID_SOCKET) return false;
     setNoDelay(c->sock);
+    setKeepAlive(c->sock, KEEP_ALIVE_IDLE_MS, KEEP_ALIVE_INTERVAL_MS);
 
     c->receiver = CreateThread(0, 0, receiverThread, c, 0, 0);
     const LoginMsg login = { traderId };

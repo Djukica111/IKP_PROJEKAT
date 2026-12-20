@@ -187,6 +187,12 @@ static void testLoopback() {
     TEST_CHECK(setSendTimeout(server, 500));
     TEST_CHECK(setRecvTimeout(client, 2000));
     TEST_CHECK(setNoDelay(client));
+    TEST_CHECK(setKeepAlive(client, KEEP_ALIVE_IDLE_MS, KEEP_ALIVE_INTERVAL_MS));
+    BOOL keepAlive = FALSE;
+    int optionLength = sizeof(keepAlive);
+    TEST_CHECK(getsockopt(client, SOL_SOCKET, SO_KEEPALIVE, reinterpret_cast<char*>(&keepAlive), &optionLength) == 0);
+    TEST_CHECK(keepAlive);
+    TEST_CHECK(!setKeepAlive(INVALID_SOCKET, KEEP_ALIVE_IDLE_MS, KEEP_ALIVE_INTERVAL_MS));
 
     uint8_t body[PROTOCOL_MAX_BODY_SIZE];
     uint8_t rbody[PROTOCOL_MAX_BODY_SIZE];
