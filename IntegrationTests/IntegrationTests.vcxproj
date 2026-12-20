@@ -148,6 +148,9 @@
     <ClCompile Include="TestServer.cpp" />
     <ClCompile Include="TestTrader.cpp" />
     <ClCompile Include="..\TraderClient\ClientConnection.cpp" />
+    <ClCompile Include="..\TraderClient\LoadGenerator.cpp" />
+    <ClCompile Include="..\TraderClient\LatencyStats.cpp" />
+    <ClCompile Include="..\TraderClient\MessageFormat.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Scenarios.h" />

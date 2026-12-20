@@ -15,6 +15,7 @@ int main() {
     runTradingScenarios();
     runCloseScenario();
     runDisconnectScenario();
+    runLoadGeneratorTests();
     cleanupWinsock();
     printf("\nIntegration tests passed: %d, failed: %d\n", g_testChecks - g_testFailures, g_testFailures);
     return testFailures() == 0 ? 0 : 1;

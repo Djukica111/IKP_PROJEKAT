@@ -1,6 +1,7 @@
 #include "Scenarios.h"
 #include "TestServer.h"
 #include "TestTrader.h"
+#include "../TraderClient/LoadGenerator.h"
 #include "../UnitTests/TestFramework.h"
 
 static const unsigned short TEST_PORT = 27996;
@@ -213,4 +214,53 @@ void runDisconnectScenario() {
         disconnectAll();
     }
     TEST_CHECK(TestServer_Stop(&server));
+}
+
+void runLoadGeneratorTests() {
+    TEST_SECTION("Mreza: generator opterecenja");
+    LoadConfig config = { "127.0.0.1", TEST_PORT, 7, 900, 10, 0, 1 };
+    LoadGenerator load;
+    LoadResult result;
+    TEST_CHECK(!Load_Start(&load, &config)); /* server ne radi */
+
+    TestServer server;
+    const bool started = TestServer_Start(&server, TEST_PORT, NEVER, NEVER);
+    TEST_CHECK(started);
+    if (!started) return;
+    config.traders = LOAD_MAX_TRADERS + 1;
+    TEST_CHECK(!Load_Start(&load, &config));
+    config.traders = 7;
+
+    /* Broj ponuda nije deljiv brojem trgovaca; ostatak se rasporedjuje. */
+    bool connected = Load_Start(&load, &config);
+    TEST_CHECK(connected);
+    if (connected) {
+        Load_Send(&load);
+        Load_Finish(&load, &result);
+        TEST_CHECK(Load_Succeeded(&config, &result));
+        TEST_CHECK(result.offersSent == 900 && result.accepted == 900 && result.ack.count == 900);
+        TEST_CHECK(result.cancelsSent >= 90 && result.cancelsSent <= 100); /* 10% svih zahteva */
+        TEST_CHECK(result.cancelled > 0);
+        TEST_CHECK(result.cancelled + result.errors[ERR_OFFER_NOT_FOUND] == result.cancelsSent);
+        TEST_CHECK(result.trades > 0 && result.trade.count > 0);
+        TEST_CHECK(result.ack.minUs <= result.ack.averageUs && result.ack.p95Us <= result.ack.maxUs);
+    }
+
+    /* Slanje rasporedjeno na 1 s, pa gasenje servera pre kraja generatora. */
+    Sleep(200); /* server primecuje prekid prethodnih veza */
+    config.offers = 70;
+    config.durationMs = 1000;
+    connected = Load_Start(&load, &config);
+    TEST_CHECK(connected);
+    if (connected) {
+        Load_Send(&load);
+        TEST_CHECK(load.sendMs >= 850 && load.sendMs < 2000);
+    }
+    TEST_CHECK(TestServer_Stop(&server));
+    if (connected) {
+        WaitForSingleObject(load.traders[6].connection.receiver, 2000);
+        Load_Finish(&load, &result);
+        TEST_CHECK(result.offersSent == 70 && result.unanswered == 0);
+        TEST_CHECK(result.lostConnections > 0 && !Load_Succeeded(&config, &result));
+    }
 }

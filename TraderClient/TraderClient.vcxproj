@@ -154,6 +154,7 @@
     <ClCompile Include="MessageFormat.cpp" />
     <ClCompile Include="..\ExchangeServer\CommandReader.cpp" />
     <ClCompile Include="LatencyStats.cpp" />
+    <ClCompile Include="LoadGenerator.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Evaluator.h" />
@@ -161,6 +162,7 @@
     <ClInclude Include="ClientCommand.h" />
     <ClInclude Include="MessageFormat.h" />
     <ClInclude Include="LatencyStats.h" />
+    <ClInclude Include="LoadGenerator.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CommonDataStructures\CommonDataStructures.vcxproj">
