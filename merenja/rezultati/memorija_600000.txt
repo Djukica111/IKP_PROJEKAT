@@ -1,0 +1,21 @@
+== Ponuda: 0
+Trenutak      PrivateBytesKB Handle
+--------      -------------- ------
+pre                      916     68
+posle_gasenja           1016     70
+UMDH, posle_gasenja u odnosu na pre:
+  +    1636 (  83425 -  81789)    171 allocs	BackTrace0
+  +       7 (    171 -    164)	BackTrace0	allocations
+  Total increase ==   1636 requested +     44 overhead =   1680
+
+== Ponuda: 600000
+Trenutak      PrivateBytesKB Handle
+--------      -------------- ------
+pre                      920     69
+posle_testa            67844     87
+posle_gasenja           4724     71
+UMDH, posle_gasenja u odnosu na pre:
+  -     460 (  81329 -  81789)    167 allocs	BackTrace0
+  +       3 (    167 -    164)	BackTrace0	allocations
+  Total decrease ==    460 requested +    -28 overhead =    432
+
